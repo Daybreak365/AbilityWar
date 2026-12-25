@@ -12,8 +12,10 @@ with open(sys.argv[1] if len(sys.argv) > 1 else 'result.tsv', encoding='utf-8') 
         rows[key][version][fork].append(tuple(map(float, (wall, cpu, allocation))))
         checks[key].add(check)
 
-if len(rows) != 7:
-    raise ValueError('Expected seven scenarios')
+legacy = {'direct1', 'child1', 'direct30', 'child30', 'eyes15x30', 'ring101', 'ring101roof'}
+expected = legacy | {'empty', 'unknown'}
+if set(rows) not in (legacy, expected):
+    raise ValueError('Expected all nine scenarios or a complete legacy run')
 print('scenario\told_ns\tnew_ns\told_cpu_ns\tnew_cpu_ns\told_B\tnew_B\tns_gain_%\tcpu_gain_%\tforks')
 for key, versions in rows.items():
     if len(checks[key]) != 1 or set(versions) != {'old', 'new'} or versions['old'].keys() != versions['new'].keys():

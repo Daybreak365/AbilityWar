@@ -59,6 +59,24 @@ public final class Bench {
        return e.total;
     });
   }
+  static void empty(boolean removed) throws Exception {
+    EventManager em=new EventManager();
+    if(removed) {
+      Sink sub=new Sink(1);
+      em.register(sub);
+      em.unregister(sub);
+    }
+    Field field=EventManager.class.getDeclaredField("observers");
+    field.setAccessible(true);
+    EventExecutor exec=(EventExecutor)((Map<?,?>)field.get(em)).get(EventPriority.NORMAL);
+    Parent e=new Parent();
+    bench(removed?"empty":"unknown",150000,n->{
+       e.total=0;
+       for(int i=0;i<n;i++)exec.execute(em,e);
+       if(e.total!=0)throw new AssertionError("callback count");
+       return e.total;
+    });
+  }
   static <T> T proxy(Class<T> c, InvocationHandler h){ return c.cast(Proxy.newProxyInstance(c.getClassLoader(),new Class[]{c},h)); }
   static Player person(int i) {
     Location loc=new Location(null, i*1.15-3, 65+i*.027, i*.3-5.75);
@@ -144,6 +162,7 @@ public final class Bench {
     variant=args[0]; fork=Integer.parseInt(args[1]);
     mx.setThreadAllocatedMemoryEnabled(true);mx.setThreadCpuTimeEnabled(true);
     event(1,false);event(1,true);event(30,false);event(30,true);
+    empty(false);empty(true);
     Eyes eyes=new Eyes();
     Ring ring=new Ring();
     if(variant.equals("old")) {bench("eyes15x30",1000,eyes::old);bench("ring101",4000,ring::old);}
