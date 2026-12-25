@@ -11,6 +11,7 @@ import daybreak.abilitywar.game.module.DeathManager;
 import daybreak.abilitywar.utils.base.concurrent.TimeUnit;
 import daybreak.abilitywar.utils.base.minecraft.nms.IHologram;
 import daybreak.abilitywar.utils.base.minecraft.nms.NMS;
+import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -56,17 +57,20 @@ public class Themis extends AbilityBase {
 
 	@SubscribeEvent
 	private void onEntityDeath(final EntityDeathEvent e) {
-		if (killsMap.containsKey(e.getEntity().getUniqueId())) killsMap.get(e.getEntity().getUniqueId()).stop(true);
+		final Kills kills = killsMap.get(e.getEntity().getUniqueId());
+		if (kills != null) kills.stop(true);
 	}
 
 	@SubscribeEvent
 	private void onParticipantDeath(final ParticipantDeathEvent e) {
-		if (killsMap.containsKey(e.getPlayer().getUniqueId())) killsMap.get(e.getPlayer().getUniqueId()).stop(true);
+		final Kills victim = killsMap.get(e.getPlayer().getUniqueId());
+		if (victim != null) victim.stop(true);
 		final Player killer = e.getPlayer().getKiller();
 		if (killer != null && !getPlayer().equals(killer) && !killer.equals(e.getPlayer())) {
 			if (!ONLY_PARTICIPANTS.test(killer)) return;
-			if (killsMap.containsKey(killer.getUniqueId())) {
-				killsMap.get(killer.getUniqueId()).addKills();
+			final Kills kills = killsMap.get(killer.getUniqueId());
+			if (kills != null) {
+				kills.addKills();
 			} else new Kills(killer).start();
 		}
 	}
@@ -89,7 +93,8 @@ public class Themis extends AbilityBase {
 			super();
 			setPeriod(TimeUnit.TICKS, 2);
 			this.entity = entity;
-			this.hologram = NMS.newHologram(entity.getWorld(), entity.getLocation().getX(), entity.getLocation().getY() + entity.getEyeHeight() + 0.6, entity.getLocation().getZ(), "");
+			final Location location = entity.getLocation();
+			this.hologram = NMS.newHologram(entity.getWorld(), location.getX(), location.getY() + entity.getEyeHeight() + 0.6, location.getZ(), "");
 			hologram.display(getPlayer());
 			Themis.this.killsMap.put(entity.getUniqueId(), this);
 			addKills();
@@ -107,7 +112,8 @@ public class Themis extends AbilityBase {
 					this.hid = false;
 					hologram.display(getPlayer());
 				}
-				hologram.teleport(entity.getWorld(), entity.getLocation().getX(), entity.getLocation().getY() + entity.getEyeHeight() + 0.6, entity.getLocation().getZ(), entity.getLocation().getYaw(), 0);
+				final Location location = entity.getLocation();
+				hologram.teleport(entity.getWorld(), location.getX(), location.getY() + entity.getEyeHeight() + 0.6, location.getZ(), location.getYaw(), 0);
 			}
 		}
 

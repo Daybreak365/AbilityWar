@@ -15,6 +15,7 @@ import daybreak.abilitywar.utils.base.color.RGB;
 import daybreak.abilitywar.utils.base.concurrent.TimeUnit;
 import daybreak.abilitywar.utils.base.math.LocationUtil;
 import daybreak.abilitywar.utils.base.math.geometry.Circle;
+import daybreak.abilitywar.utils.base.minecraft.GroundRing;
 import daybreak.abilitywar.utils.base.math.geometry.Line;
 import daybreak.abilitywar.utils.base.math.geometry.Wing;
 import daybreak.abilitywar.utils.base.minecraft.damage.Damages;
@@ -207,7 +208,7 @@ public class Vampire extends AbilityBase implements ActiveHandler {
 				blood = 0;
 				count = 1;
 			}
-			for (Location location : circle.toLocations(getPlayer().getLocation()).floor(getPlayer().getLocation().getY())) {
+			for (Location location : GroundRing.sample(getPlayer().getLocation(), circle)) {
 				ParticleLib.REDSTONE.spawnParticle(location, COLOR_BLOOD_RED);
 			}
 			for (Damageable target : targets) {

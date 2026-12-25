@@ -163,10 +163,33 @@ public class ParticleLib {
 			super(name);
 		}
 
+		// Only immutable base RGB instances can be reused. Addons may override getColor().
+		// Keep DustOptions out of signatures so 1.12 can still load this class.
+		private volatile Dust lastDust;
+
+		private static final class Dust {
+			final RGB rgb;
+			final Object options;
+
+			Dust(RGB rgb) {
+				this.rgb = rgb;
+				this.options = new Particle.DustOptions(rgb.getColor(), 1);
+			}
+		}
+
+		Object dustOptions(RGB rgb) {
+			if (rgb.getClass() != RGB.class) return new Particle.DustOptions(rgb.getColor(), 1);
+			final Dust cached = lastDust;
+			if (cached != null && cached.rgb == rgb) return cached.options;
+			final Dust replacement = new Dust(rgb);
+			lastDust = replacement;
+			return replacement.options;
+		}
+
 		public void spawnParticle(Player player, Location location, RGB rgb) {
 			if (ServerVersion.getVersion() >= 13) {
 				if (this.particle.getDataType().equals(Particle.DustOptions.class)) {
-					this.spawnParticle(player, location, 0, 0, 0, 0, new Particle.DustOptions(rgb.getColor(), 1));
+					this.spawnParticle(player, location, 0, 0, 0, 0, dustOptions(rgb));
 				} else {
 					this.spawnParticle(player, location, rgb.getRed(), rgb.getGreen(), rgb.getBlue(), 0);
 				}
@@ -178,7 +201,7 @@ public class ParticleLib {
 		public void spawnParticle(Location location, RGB rgb) {
 			if (ServerVersion.getVersion() >= 13) {
 				if (this.particle.getDataType().equals(Particle.DustOptions.class)) {
-					this.spawnParticle(location, 0, 0, 0, 0, new Particle.DustOptions(rgb.getColor(), 1));
+					this.spawnParticle(location, 0, 0, 0, 0, dustOptions(rgb));
 				} else {
 					this.spawnParticle(location, rgb.getRed(), rgb.getGreen(), rgb.getBlue(), 0);
 				}

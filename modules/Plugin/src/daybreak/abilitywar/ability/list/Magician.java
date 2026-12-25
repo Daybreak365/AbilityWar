@@ -12,6 +12,7 @@ import daybreak.abilitywar.game.module.DeathManager;
 import daybreak.abilitywar.utils.base.Formatter;
 import daybreak.abilitywar.utils.base.math.LocationUtil;
 import daybreak.abilitywar.utils.base.math.geometry.Circle;
+import daybreak.abilitywar.utils.base.minecraft.GroundRing;
 import daybreak.abilitywar.utils.library.ParticleLib;
 import daybreak.abilitywar.utils.library.SoundLib;
 import org.bukkit.Location;
@@ -103,7 +104,7 @@ public class Magician extends AbilityBase {
 						damageables.get(i).teleport(locationMap.get(keySet.get(i)));
 					}
 
-					for (Location loc : circle.toLocations(center).floor(center.getY())) {
+					for (Location loc : GroundRing.sample(center, circle)) {
 						ParticleLib.SPELL_WITCH.spawnParticle(loc);
 					}
 					ParticleLib.CLOUD.spawnParticle(center, 5, 5, 5, 50);

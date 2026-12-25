@@ -18,6 +18,7 @@ import daybreak.abilitywar.utils.base.Formatter;
 import daybreak.abilitywar.utils.base.color.RGB;
 import daybreak.abilitywar.utils.base.concurrent.TimeUnit;
 import daybreak.abilitywar.utils.base.math.geometry.Circle;
+import daybreak.abilitywar.utils.base.minecraft.GroundRing;
 import daybreak.abilitywar.utils.base.minecraft.nms.NMS;
 import daybreak.abilitywar.utils.library.ParticleLib;
 import org.bukkit.Location;
@@ -122,7 +123,7 @@ public class Doctor extends AbstractInnocent {
 	private final Duration duration = new Duration(20, cooldownTimer) {
 		@Override
 		protected void onDurationProcess(int count) {
-			for (final Location loc : CIRCLE.toLocations(getPlayer().getLocation()).floor(getPlayer().getLocation().getY())) {
+			for (final Location loc : GroundRing.sample(getPlayer().getLocation(), CIRCLE)) {
 				ParticleLib.REDSTONE.spawnParticle(loc, color);
 			}
 		}

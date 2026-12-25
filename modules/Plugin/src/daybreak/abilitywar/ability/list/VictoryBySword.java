@@ -18,8 +18,8 @@ import daybreak.abilitywar.utils.base.color.RGB;
 import daybreak.abilitywar.utils.base.concurrent.SimpleTimer.TaskType;
 import daybreak.abilitywar.utils.base.concurrent.TimeUnit;
 import daybreak.abilitywar.utils.base.math.LocationUtil;
-import daybreak.abilitywar.utils.base.math.LocationUtil.Locations;
 import daybreak.abilitywar.utils.base.math.geometry.Circle;
+import daybreak.abilitywar.utils.base.minecraft.GroundRing;
 import daybreak.abilitywar.utils.library.MaterialX;
 import daybreak.abilitywar.utils.library.ParticleLib;
 import daybreak.abilitywar.utils.library.PotionEffects;
@@ -159,7 +159,7 @@ public class VictoryBySword extends AbilityBase implements TargetHandler {
 
 		private final double radius;
 		private final Location center;
-		private final Locations locations;
+		private final Location[] locations;
 		private final Participant targetParticipant;
 		private final Player target;
 		private final ItemStack[] contents, targetContents;
@@ -170,7 +170,7 @@ public class VictoryBySword extends AbilityBase implements TargetHandler {
 			super(duration * 20, cooldownTimer);
 			this.radius = radius;
 			this.center = getPlayer().getLocation().clone();
-			this.locations = Circle.of(radius, (int) (radius * 30)).toLocations(center).floor(center.getY());
+			this.locations = GroundRing.sample(center, Circle.of(radius, (int) (radius * 30)));
 			this.target = target;
 			this.targetParticipant = getGame().getParticipant(target);
 			getParticipant().attributes().TARGETABLE.setValue(false);

@@ -14,26 +14,20 @@ import daybreak.abilitywar.game.team.interfaces.Teamable;
 import daybreak.abilitywar.utils.base.Formatter;
 import daybreak.abilitywar.utils.base.color.RGB;
 import daybreak.abilitywar.utils.base.concurrent.TimeUnit;
-import daybreak.abilitywar.utils.base.math.FastMath;
 import daybreak.abilitywar.utils.base.math.LocationUtil;
-import daybreak.abilitywar.utils.base.math.LocationUtil.Locations;
 import daybreak.abilitywar.utils.base.math.NumberUtil;
 import daybreak.abilitywar.utils.base.math.geometry.Circle;
-import daybreak.abilitywar.utils.base.math.geometry.Line;
+import daybreak.abilitywar.utils.base.minecraft.CarpetTrail;
 import daybreak.abilitywar.utils.base.minecraft.FireworkUtil;
-import daybreak.abilitywar.utils.base.minecraft.block.Blocks;
+import daybreak.abilitywar.utils.base.minecraft.GroundRing;
 import daybreak.abilitywar.utils.base.minecraft.block.IBlockSnapshot;
-import daybreak.abilitywar.utils.base.minecraft.nms.NMS;
-import daybreak.abilitywar.utils.library.BlockX;
 import daybreak.abilitywar.utils.library.MaterialX;
 import daybreak.abilitywar.utils.library.ParticleLib;
 import daybreak.abilitywar.utils.library.PotionEffects;
-import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.FireworkEffect.Type;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
@@ -42,13 +36,10 @@ import org.bukkit.entity.Firework;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.FireworkExplodeEvent;
-import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Predicate;
 
 @AbilityManifest(name = "쇼 타임", rank = Rank.A, species = Species.HUMAN, explain = {
@@ -106,7 +97,6 @@ public class ShowTime extends Synergy implements ActiveHandler {
 		}
 
 	};
-	private static final double radians = Math.toRadians(90);
 	private static final Color[] colors = {
 			Color.YELLOW, Color.RED, Color.ORANGE, Color.WHITE, Color.FUCHSIA
 	};
@@ -119,40 +109,11 @@ public class ShowTime extends Synergy implements ActiveHandler {
 	private final Duration skillTimer = new Duration(DURATION_CONFIG.getValue() * 20, cooldownTimer) {
 		@Override
 		protected void onDurationStart() {
-			final World world = getPlayer().getWorld();
-			final Location playerLocation = getPlayer().getLocation();
-			Vector direction = playerLocation.getDirection().clone().normalize();
-			Locations locations = new Locations();
-			for (Vector vector : Line.between(playerLocation, playerLocation.clone().add(direction), 2)) {
-				final double originX = vector.getX();
-				final double originZ = vector.getZ();
-				locations.add(playerLocation.clone().add(vector.clone()
-						.setX(rotateX(originX, originZ, radians))
-						.setZ(rotateZ(originX, originZ, radians))));
-				locations.add(playerLocation.clone().add(vector.clone()
-						.setX(rotateX(originX, originZ, radians * 3))
-						.setZ(rotateZ(originX, originZ, radians * 3))));
-			}
-			direction.multiply(0.75);
+			final CarpetTrail trail = new CarpetTrail(getPlayer());
 			new AbilityTimer(30) {
-				final Set<String> set = new HashSet<>();
-
 				@Override
 				protected void run(int count) {
-					locations.add(direction);
-					for (Location location : locations) {
-						if (set.add(location.getBlockX() + ":" + location.getBlockZ())) {
-							Block block = world.getBlockAt(
-									location.getBlockX(),
-									LocationUtil.getFloorYAt(world, playerLocation.getY(), location.getBlockX(), location.getBlockZ()),
-									location.getBlockZ()
-							);
-							if (!carpets.containsKey(block)) {
-								carpets.put(block, Blocks.createSnapshot(block));
-								BlockX.setType(block, MaterialX.RED_CARPET);
-							}
-						}
-					}
+					trail.advance(carpets, MaterialX.RED_CARPET);
 				}
 			}.setPeriod(TimeUnit.TICKS, 2).start();
 		}
@@ -161,13 +122,7 @@ public class ShowTime extends Synergy implements ActiveHandler {
 		protected void onDurationProcess(int seconds) {
 			Block block = getPlayer().getLocation().getBlock();
 			if (carpets.containsKey(block) || carpets.containsKey(block.getRelative(BlockFace.DOWN))) {
-				for (LivingEntity entity : LocationUtil.getNearbyEntities(LivingEntity.class, getPlayer().getLocation(), 35, 35, predicate)) {
-					if (getPlayer().equals(entity)) continue;
-					for (Player player : Bukkit.getOnlinePlayers()) {
-						Vector direction = getPlayer().getEyeLocation().toVector().subtract(entity.getEyeLocation().toVector());
-						NMS.rotateHead(player, entity, LocationUtil.getYaw(direction), LocationUtil.getPitch(direction));
-					}
-				}
+				CarpetTrail.facePlayer(getPlayer(), LocationUtil.getNearbyEntities(LivingEntity.class, getPlayer().getLocation(), 35, 35, predicate));
 			}
 		}
 
@@ -187,9 +142,9 @@ public class ShowTime extends Synergy implements ActiveHandler {
 			carpets.clear();
 		}
 	}.setPeriod(TimeUnit.TICKS, 1);
-	private final RGB WEAK = new RGB(214, 255, 212);
-	private final RGB POWER = new RGB(255, 184, 150);
-	private final RGB POWERFUL = new RGB(255, 59, 59);
+	private static final RGB WEAK = new RGB(214, 255, 212);
+	private static final RGB POWER = new RGB(255, 184, 150);
+	private static final RGB POWERFUL = new RGB(255, 59, 59);
 	private final Circle circle = Circle.of(radius, 100);
 	private final Map<Firework, LivingEntity> execution = new HashMap<>();
 	private final Predicate<Entity> strictPredicate = new Predicate<Entity>() {
@@ -248,7 +203,7 @@ public class ShowTime extends Synergy implements ActiveHandler {
 				}
 			}
 
-			for (Location loc : circle.toLocations(playerLocation).floor(playerLocation.getY())) {
+			for (Location loc : GroundRing.sample(playerLocation, circle)) {
 				ParticleLib.REDSTONE.spawnParticle(getPlayer(), loc, color);
 			}
 		}
@@ -275,14 +230,6 @@ public class ShowTime extends Synergy implements ActiveHandler {
 		return false;
 	}
 
-	private double rotateX(double x, double z, double radians) {
-		return (x * FastMath.cos(radians)) + (z * FastMath.sin(radians));
-	}
-
-	private double rotateZ(double x, double z, double radians) {
-		return (-x * FastMath.sin(radians)) + (z * FastMath.cos(radians));
-	}
-
 	@SubscribeEvent
 	private void onFireworkExplode(FireworkExplodeEvent e) {
 		if (execution.containsKey(e.getEntity())) {
@@ -304,11 +251,12 @@ public class ShowTime extends Synergy implements ActiveHandler {
 		double centerX = center.getX(), centerZ = center.getZ();
 		double point = 0;
 		for (Entity entity : LocationUtil.collectEntities(center, horizontal)) {
+			if (!(entity instanceof LivingEntity)) continue;
 			Location entityLocation = entity.getLocation();
 			if (LocationUtil.distanceSquared2D(centerX, centerZ, entityLocation.getX(), entityLocation.getZ()) <= (horizontal * horizontal) && NumberUtil.subtract(center.getY(), entityLocation.getY()) <= vertical && (unequalPredicate == null || unequalPredicate.test(entity))) {
 				if (entity instanceof Player) {
 					point += 1.0;
-				} else if (entity instanceof LivingEntity) {
+				} else {
 					point += 0.2;
 				}
 			}

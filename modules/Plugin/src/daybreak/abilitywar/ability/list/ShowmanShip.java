@@ -15,6 +15,7 @@ import daybreak.abilitywar.utils.base.math.LocationUtil;
 import daybreak.abilitywar.utils.base.math.NumberUtil;
 import daybreak.abilitywar.utils.base.math.geometry.Circle;
 import daybreak.abilitywar.utils.base.minecraft.FireworkUtil;
+import daybreak.abilitywar.utils.base.minecraft.GroundRing;
 import daybreak.abilitywar.utils.base.minecraft.damage.Damages;
 import daybreak.abilitywar.utils.base.minecraft.entity.health.event.PlayerSetHealthEvent;
 import daybreak.abilitywar.utils.library.ParticleLib;
@@ -183,7 +184,7 @@ public class ShowmanShip extends AbilityBase {
 				PotionEffects.INCREASE_DAMAGE.addPotionEffect(getPlayer(), 4, 2, true);
 				color = POWERFUL;
 			}
-			for (Location loc : circle.toLocations(playerLocation).floor(playerLocation.getY())) {
+			for (Location loc : GroundRing.sample(playerLocation, circle)) {
 				ParticleLib.REDSTONE.spawnParticle(getPlayer(), loc, color);
 			}
 		}
@@ -210,11 +211,12 @@ public class ShowmanShip extends AbilityBase {
 		final double centerX = center.getX(), centerZ = center.getZ();
 		float point = 0;
 		for (Entity entity : LocationUtil.collectEntities(center, horizontal)) {
+			if (!(entity instanceof LivingEntity)) continue;
 			final Location entityLocation = entity.getLocation();
 			if (LocationUtil.distanceSquared2D(centerX, centerZ, entityLocation.getX(), entityLocation.getZ()) <= (horizontal * horizontal) && NumberUtil.subtract(center.getY(), entityLocation.getY()) <= vertical && (notEqualPredicate == null || notEqualPredicate.test(entity))) {
 				if (entity instanceof Player) {
 					point += 1f;
-				} else if (entity instanceof LivingEntity) {
+				} else {
 					point += entityCount;
 				}
 			}

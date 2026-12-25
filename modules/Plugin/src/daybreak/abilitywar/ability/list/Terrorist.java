@@ -11,6 +11,7 @@ import daybreak.abilitywar.game.AbstractGame.Participant;
 import daybreak.abilitywar.utils.base.Formatter;
 import daybreak.abilitywar.utils.base.math.LocationUtil;
 import daybreak.abilitywar.utils.base.math.geometry.Circle;
+import daybreak.abilitywar.utils.base.minecraft.GroundRing;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.TNTPrimed;
@@ -67,7 +68,7 @@ public class Terrorist extends AbilityBase implements ActiveHandler {
 					for (Location l : LocationUtil.getRandomLocations(center, 9, count)) {
 						l.getWorld().spawn(l, TNTPrimed.class).setFuseTicks(50);
 					}
-					for (Location l : circle.toLocations(center).floor(center.getY())) {
+					for (Location l : GroundRing.sample(center, circle)) {
 						l.getWorld().spawn(l, TNTPrimed.class).setFuseTicks(50);
 					}
 

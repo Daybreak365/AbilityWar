@@ -18,33 +18,22 @@ import daybreak.abilitywar.game.team.interfaces.Teamable;
 import daybreak.abilitywar.utils.base.Formatter;
 import daybreak.abilitywar.utils.base.Seasons;
 import daybreak.abilitywar.utils.base.concurrent.TimeUnit;
-import daybreak.abilitywar.utils.base.math.FastMath;
 import daybreak.abilitywar.utils.base.math.LocationUtil;
-import daybreak.abilitywar.utils.base.math.LocationUtil.Locations;
-import daybreak.abilitywar.utils.base.math.geometry.Line;
-import daybreak.abilitywar.utils.base.minecraft.block.Blocks;
+import daybreak.abilitywar.utils.base.minecraft.CarpetTrail;
 import daybreak.abilitywar.utils.base.minecraft.block.IBlockSnapshot;
-import daybreak.abilitywar.utils.base.minecraft.nms.NMS;
 import daybreak.abilitywar.utils.base.random.Random;
-import daybreak.abilitywar.utils.library.BlockX;
 import daybreak.abilitywar.utils.library.MaterialX;
-import org.bukkit.Bukkit;
-import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerVelocityEvent;
-import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Predicate;
 
 @AbilityManifest(name = "유명 인사", rank = Rank.C, species = Species.HUMAN, explain = {
@@ -116,8 +105,6 @@ public class Celebrity extends AbilityBase implements ActiveHandler {
             MaterialX.RED_CARPET
     };
 
-    private static final double radians = Math.toRadians(90);
-
     public Celebrity(Participant participant) {
         super(participant);
     }
@@ -148,41 +135,13 @@ public class Celebrity extends AbilityBase implements ActiveHandler {
     private final Duration skillTimer = new Duration(DURATION_CONFIG.getValue() * 20, cooldownTimer) {
         @Override
         protected void onDurationStart() {
-            final World world = getPlayer().getWorld();
-            final Location playerLocation = getPlayer().getLocation();
-            Vector direction = playerLocation.getDirection().clone().normalize();
-            Locations locations = new Locations();
-            for (Vector vector : Line.between(playerLocation, playerLocation.clone().add(direction), 2)) {
-                final double originX = vector.getX();
-                final double originZ = vector.getZ();
-                locations.add(playerLocation.clone().add(vector.clone()
-                        .setX(rotateX(originX, originZ, radians))
-                        .setZ(rotateZ(originX, originZ, radians))));
-                locations.add(playerLocation.clone().add(vector.clone()
-                        .setX(rotateX(originX, originZ, radians * 3))
-                        .setZ(rotateZ(originX, originZ, radians * 3))));
-            }
-            direction.multiply(0.75);
+            final CarpetTrail trail = new CarpetTrail(getPlayer());
             new AbilityTimer(30) {
-                final Set<String> set = new HashSet<>();
                 final MaterialX material = random.pick(materials);
 
                 @Override
                 protected void run(int count) {
-                    locations.add(direction);
-                    for (Location location : locations) {
-                        if (set.add(location.getBlockX() + ":" + location.getBlockZ())) {
-                            final Block block = world.getBlockAt(
-                                    location.getBlockX(),
-                                    LocationUtil.getFloorYAt(world, playerLocation.getY(), location.getBlockX(), location.getBlockZ()),
-                                    location.getBlockZ()
-                            );
-                            if (!carpets.containsKey(block)) {
-                                carpets.put(block, Blocks.createSnapshot(block));
-                                BlockX.setType(block, material);
-                            }
-                        }
-                    }
+                    trail.advance(carpets, material);
                 }
             }.setPeriod(TimeUnit.TICKS, 2).start();
         }
@@ -191,12 +150,7 @@ public class Celebrity extends AbilityBase implements ActiveHandler {
         protected void onDurationProcess(int seconds) {
             final Block block = getPlayer().getLocation().getBlock();
             if (carpets.containsKey(block) || carpets.containsKey(block.getRelative(BlockFace.DOWN))) {
-                for (LivingEntity entity : LocationUtil.getNearbyEntities(LivingEntity.class, getPlayer().getLocation(), distance, distance, predicate)) {
-                    for (Player player : Bukkit.getOnlinePlayers()) {
-                        Vector direction = getPlayer().getEyeLocation().toVector().subtract(entity.getEyeLocation().toVector());
-                        NMS.rotateHead(player, entity, LocationUtil.getYaw(direction), LocationUtil.getPitch(direction));
-                    }
-                }
+                CarpetTrail.facePlayer(getPlayer(), LocationUtil.getNearbyEntities(LivingEntity.class, getPlayer().getLocation(), distance, distance, predicate));
             }
         }
 
@@ -224,14 +178,6 @@ public class Celebrity extends AbilityBase implements ActiveHandler {
             return true;
         }
         return false;
-    }
-
-    private double rotateX(double x, double z, double radians) {
-        return (x * FastMath.cos(radians)) + (z * FastMath.sin(radians));
-    }
-
-    private double rotateZ(double x, double z, double radians) {
-        return (-x * FastMath.sin(radians)) + (z * FastMath.cos(radians));
     }
 
     @SubscribeEvent(onlyRelevant = true)

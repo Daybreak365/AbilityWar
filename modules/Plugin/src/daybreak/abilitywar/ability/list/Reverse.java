@@ -13,6 +13,7 @@ import daybreak.abilitywar.utils.base.color.RGB;
 import daybreak.abilitywar.utils.base.concurrent.TimeUnit;
 import daybreak.abilitywar.utils.base.math.LocationUtil;
 import daybreak.abilitywar.utils.base.math.geometry.Circle;
+import daybreak.abilitywar.utils.base.minecraft.GroundRing;
 import daybreak.abilitywar.utils.library.ParticleLib;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -81,7 +82,7 @@ public class Reverse extends AbilityBase implements ActiveHandler {
 
 		@Override
 		protected void run(int count) {
-			for (final Location location : circleVectors.toLocations(getPlayer().getLocation()).floor(getPlayer().getLocation().getY())) {
+			for (final Location location : GroundRing.sample(getPlayer().getLocation(), circleVectors)) {
 				ParticleLib.REDSTONE.spawnParticle(location, PURPLE);
 			}
 		}

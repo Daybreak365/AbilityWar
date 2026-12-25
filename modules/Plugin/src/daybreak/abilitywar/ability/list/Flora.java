@@ -18,6 +18,7 @@ import daybreak.abilitywar.utils.base.color.RGB;
 import daybreak.abilitywar.utils.base.concurrent.TimeUnit;
 import daybreak.abilitywar.utils.base.math.LocationUtil;
 import daybreak.abilitywar.utils.base.math.geometry.Circle;
+import daybreak.abilitywar.utils.base.minecraft.GroundRing;
 import daybreak.abilitywar.utils.library.ParticleLib;
 import daybreak.abilitywar.utils.library.PotionEffects;
 import kotlin.ranges.RangesKt;
@@ -113,7 +114,7 @@ public class Flora extends AbilityBase implements ActiveHandler {
 			}
 
 			Location center = getPlayer().getLocation();
-			for (Location location : radius.circle.toLocations(center).floor(center.getY())) {
+			for (Location location : GroundRing.sample(center, radius.circle)) {
 				ParticleLib.REDSTONE.spawnParticle(location.subtract(0, y - 1, 0), type.color);
 			}
 

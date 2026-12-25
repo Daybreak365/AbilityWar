@@ -18,6 +18,7 @@ import daybreak.abilitywar.utils.base.color.RGB;
 import daybreak.abilitywar.utils.base.concurrent.TimeUnit;
 import daybreak.abilitywar.utils.base.math.LocationUtil;
 import daybreak.abilitywar.utils.base.math.geometry.Circle;
+import daybreak.abilitywar.utils.base.minecraft.GroundRing;
 import daybreak.abilitywar.utils.base.minecraft.damage.Damages;
 import daybreak.abilitywar.utils.base.minecraft.entity.health.Healths;
 import daybreak.abilitywar.utils.base.minecraft.nms.IHologram;
@@ -181,7 +182,7 @@ public class Ruber extends AbilityBase implements ActiveHandler {
 					SoundLib.ENTITY_EVOKER_PREPARE_ATTACK.playSound(target);
 				}
 				SoundLib.ENTITY_EVOKER_PREPARE_ATTACK.playSound(getPlayer());
-				for (Location location : circle.toLocations(getPlayer().getLocation()).floor(getPlayer().getLocation().getY())) {
+				for (Location location : GroundRing.sample(getPlayer().getLocation(), circle)) {
 					ParticleLib.REDSTONE.spawnParticle(location, DARK_RED);
 				}
 				plagueCooldown.start();
