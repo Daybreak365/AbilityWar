@@ -93,7 +93,10 @@ def analyze(path, out):
         for phase, indices in (("idle", list(range(100)) + list(range(200, 300))),
                                ("move_hit", list(range(100, 200)) + list(range(300, 400))),
                                ("ordinary", range(400)), ("loaded_idle", range(860, 960)),
-                               ("loaded_move_hit", range(960, 1060)), ("loaded", range(860, 1060))):
+                               ("loaded_move_hit", range(960, 1060)), ("loaded", range(860, 1060)),
+                               ("verify_restore", range(420, 800, 40)),
+                               ("loaded_verify_restore", range(1080, 1300, 40)),
+                               ("settling", range(800, 860)), ("all", range(N))):
             tick, cpu, mem, events, allocations = zip(*(data[t] for data in batch for t in indices))
             summary.append([index, name, phase, len(tick), ms(median(tick)), ms(mean(tick)),
                             ms(q(tick, .95)), ms(q(tick, .99)), ms(max(tick)), sum(t > 50e6 for t in tick),

@@ -63,5 +63,5 @@ python3 analyze.py --ticks results/ticks.tsv --out recheck
 ```
 
 - `ticks.tsv`의 tickNs는 Paper ServerTickEndEvent의 틱 작업 시간이다. cpuNs와 bytes는 검사 타이머가 실행되는 연속 시점 사이의 서버 메인 스레드 비용이다. 두 경계가 조금 다르다. eventNs와 eventBytes는 이벤트 생성·발행 루프에 한정한다.
-- `steady.tsv`는 구간별 분포, `casts.tsv`는 시전부터 첫 15틱까지의 작업 합계, 최장 틱, 메인 스레드 CPU 및 할당량이다. 시전 후 검사용 전수 조회와 복구는 15틱 합계에 들어가지 않는다. 원시 자료에는 모두 남긴다.
+- `steady.tsv`는 구간별 분포, `casts.tsv`는 시전부터 첫 15틱까지의 작업 합계, 최장 틱, 메인 스레드 CPU 및 할당량이다. 시전 후 검사용 전수 조회와 복구는 15틱 합계에 들어가지 않는다. 검사와 복구를 포함한 틱은 verify_restore와 loaded_verify_restore로 구분한다. all에는 시작 이후 1,300틱 전체가 들어간다.
 - p95·p99는 올림 순위다. over50은 50ms 초과 틱 수다. combined는 같은 판본의 두 회차를 합쳐 계산한다. 시전 첫 틱은 두 번만 측정하므로 개별 값도 살핀다. 프레임 시간과 TPS는 별도로 해석해야 한다.
