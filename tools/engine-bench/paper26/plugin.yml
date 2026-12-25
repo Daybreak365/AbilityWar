@@ -1,0 +1,5 @@
+name: MatchLoad
+main: MatchLoad
+version: '1'
+api-version: '1.21'
+depend: [AbilityWar]
