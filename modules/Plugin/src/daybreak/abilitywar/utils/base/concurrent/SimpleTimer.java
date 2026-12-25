@@ -1,14 +1,27 @@
 package daybreak.abilitywar.utils.base.concurrent;
 
-import daybreak.abilitywar.AbilityWar;
 import daybreak.abilitywar.utils.base.collect.ManagedIterationHashSet;
-import org.bukkit.Bukkit;
 import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.NotNull;
 
 public class SimpleTimer {
 
+	// ClassValue does not pin addon class loaders. Only the interface's own
+	// empty default method is safe to skip, including for inherited handlers.
+	private static final ClassValue<Boolean> TICK_CALLBACK = new ClassValue<Boolean>() {
+		@Override
+		protected Boolean computeValue(Class<?> type) {
+			try {
+				return type.getMethod("run", int.class).getDeclaringClass() != Observer.class;
+			} catch (ReflectiveOperationException | SecurityException | LinkageError ignored) {
+				return true;
+			}
+		}
+	};
+
 	private final TaskType taskType;
+	private final TimerDriver driver;
+	private boolean hasTickObserver;
 	private ManagedIterationHashSet<Observer> observers = null;
 
 	private Task task = null;
@@ -18,6 +31,11 @@ public class SimpleTimer {
 	private int period = 20;
 
 	public SimpleTimer(final @NotNull TaskType taskType, final int maximumCount) {
+		this(taskType, maximumCount, TimerDriver.BUKKIT);
+	}
+
+	SimpleTimer(final TaskType taskType, final int maximumCount, final TimerDriver driver) {
+		this.driver = driver;
 		this.taskType = taskType;
 		this.maximumCount = taskType == TaskType.INFINITE ? -1 : maximumCount;
 	}
@@ -26,6 +44,9 @@ public class SimpleTimer {
 		if (observers == null) {
 			this.observers = new ManagedIterationHashSet<>();
 		}
+		// A removal can be deferred during a nested callback. Once set,
+		// keep the conservative path for the lifetime of this timer.
+		if (!hasTickObserver && (observer == null || TICK_CALLBACK.get(observer.getClass()))) hasTickObserver = true;
 		observers.add(observer);
 	}
 
@@ -92,7 +113,7 @@ public class SimpleTimer {
 	public boolean start() {
 		if (!isRunning()) {
 			this.task = taskType.newRunnable(this, maximumCount);
-			this.bukkitTask = Bukkit.getScheduler().runTaskTimer(AbilityWar.getPlugin(), task, initialDelay, period);
+			this.bukkitTask = driver.schedule(task, initialDelay, period);
 			if (observers != null) {
 				observers.forEach(Observer::onStart);
 			}
@@ -140,7 +161,7 @@ public class SimpleTimer {
 
 	public boolean resume() {
 		if (isPaused()) {
-			this.bukkitTask = Bukkit.getScheduler().runTaskTimer(AbilityWar.getPlugin(), task, 0, period);
+			this.bukkitTask = driver.schedule(task, 0, period);
 			if (observers != null) {
 				observers.forEach(Observer::onResume);
 			}
@@ -159,7 +180,7 @@ public class SimpleTimer {
 	protected void onCountSet() {}
 
 	private void run0(final int count) {
-		if (observers != null) {
+		if (hasTickObserver) {
 			observers.forEach(observer -> observer.run(count));
 		}
 		run(count);
