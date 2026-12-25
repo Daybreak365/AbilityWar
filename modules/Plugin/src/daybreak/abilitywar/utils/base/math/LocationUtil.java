@@ -95,7 +95,7 @@ public class LocationUtil {
 	public static <T extends Entity> List<T> getEntitiesInCircle(Class<T> entityType, Location center, double radius, Predicate<? super T> predicate) {
 		double centerX = center.getX(), centerZ = center.getZ(), SQUARED_RADIUS = radius * radius;
 		List<T> entities = new ArrayList<>();
-		for (Entity e : collectEntities(center, (int) Math.floor(radius))) {
+		for (Entity e : collectEntitySnapshot(center, (int) Math.floor(radius))) {
 			if (entityType.isAssignableFrom(e.getClass())) {
 				@SuppressWarnings("unchecked") T entity = (T) e;
 				Location entityLocation = entity.getLocation();
@@ -244,26 +244,35 @@ public class LocationUtil {
 	 * @param includeAir 참일 경우 블록이 비어있어도 가져옵니다.
 	 */
 	public static List<Block> getBlocks3D(Location center, int radius, boolean hollow, boolean includeAir) {
-		List<Block> blocks = new ArrayList<>();
+		final List<Block> blocks = new ArrayList<>();
 		final int blockX = center.getBlockX(), blockY = center.getBlockY(), blockZ = center.getBlockZ();
-		for (int x = blockX - radius; x <= blockX + radius; x++) {
-			for (int y = blockY - radius; y <= blockY + radius; y++) {
-				for (int z = blockZ - radius; z <= blockZ + radius; z++) {
-					final Block block = center.getWorld().getBlockAt(x, y, z);
-					final double distanceSquared = center.distanceSquared(block.getLocation());
-					if (distanceSquared <= (radius * radius) && !(hollow && distanceSquared < ((radius - 1) * (radius - 1)))) {
-						if (block.isEmpty()) {
-							if (includeAir) {
-								blocks.add(block);
-							}
-						} else {
-							blocks.add(block);
-						}
+		final int startX = blockX - radius, startY = blockY - radius, startZ = blockZ - radius;
+		final int outer = radius * radius, inner = (radius - 1) * (radius - 1);
+		final World world = center.getWorld();
+		for (int x = startX; x <= blockX + radius; x++) {
+			final double dx = center.getX() - x;
+			for (int y = startY; y <= blockY + radius; y++) {
+				final double dy = center.getY() - y;
+				final double xy = dx * dx + dy * dy;
+				for (int z = startZ; z <= blockZ + radius; z++) {
+					final double dz = center.getZ() - z;
+					final double distance = xy + dz * dz;
+					if (distance <= outer && (!hollow || distance >= inner)) {
+						final Block block = world.getBlockAt(x, y, z);
+						if (!block.isEmpty() || includeAir) blocks.add(block);
+					} else if (y == startY && firstUnloadedColumn(world, x, z, startX, startZ)) {
+						// Legacy servers can load a chunk on the first block lookup, even outside the sphere.
+						world.getBlockAt(x, y, z);
 					}
 				}
 			}
 		}
 		return blocks;
+	}
+
+	private static boolean firstUnloadedColumn(World world, int x, int z, int startX, int startZ) {
+		return (x == startX || (x & 15) == 0) && (z == startZ || (z & 15) == 0)
+				&& !world.isChunkLoaded(x >> 4, z >> 4);
 	}
 
 	/**
@@ -275,22 +284,19 @@ public class LocationUtil {
 	 * @param floorBlocks   참일 경우 각 위치에서 중심의 y 좌표를 참조값으로 {@link #getFloorYAt}을 호출한 위치의 블록을 받아옵니다. 이 경우 모든 블록이 같은 평면 위에 있지 않을 수 있습니다.
 	 */
 	public static List<Block> getBlocks2D(Location center, int radius, boolean hollow, boolean floorBlocks, boolean includeAir) {
-		List<Block> blocks = new ArrayList<>();
+		final List<Block> blocks = new ArrayList<>();
 		final int blockX = center.getBlockX(), blockZ = center.getBlockZ();
-		for (int x = blockX - radius; x <= blockX + radius; x++) {
-			for (int z = blockZ - radius; z <= blockZ + radius; z++) {
-				final Block block = center.getWorld().getBlockAt(x, floorBlocks ? getFloorYAt(center.getWorld(), center.getY(), x, z) : center.getBlockY(), z);
-				final Location blockLocation = block.getLocation();
-				final double distance = FastMath.square(center.getX() - blockLocation.getX()) + FastMath.square(center.getZ() - blockLocation.getZ());
-				if (distance <= (radius * radius) && !(hollow && distance < ((radius - 1) * (radius - 1)))) {
-					if (block.isEmpty()) {
-						if (includeAir) {
-							blocks.add(block);
-						}
-					} else {
-						blocks.add(block);
-					}
-				}
+		final int startX = blockX - radius, startZ = blockZ - radius;
+		final int outer = radius * radius, inner = (radius - 1) * (radius - 1);
+		final World world = center.getWorld();
+		for (int x = startX; x <= blockX + radius; x++) {
+			for (int z = startZ; z <= blockZ + radius; z++) {
+				final double distance = distanceSquared2D(center.getX(), center.getZ(), x, z);
+				final boolean selected = distance <= outer && (!hollow || distance >= inner);
+				// Keep the original first visit to a cold chunk, but don't scan every rejected column.
+				if (!selected && !firstUnloadedColumn(world, x, z, startX, startZ)) continue;
+				final Block block = world.getBlockAt(x, floorBlocks ? getFloorYAt(world, center.getY(), x, z) : center.getBlockY(), z);
+				if (selected && (!block.isEmpty() || includeAir)) blocks.add(block);
 			}
 		}
 		return blocks;
@@ -390,6 +396,12 @@ public class LocationUtil {
 	 * @return 엔티티 목록
 	 */
 	public static Entity[] collectEntities(Location center, int horizontal) {
+		final List<Entity> entities = collectEntitySnapshot(center, horizontal);
+		return entities.toArray(new Entity[entities.size()]);
+	}
+
+	// Finish all chunk reads before any predicate can mutate the world.
+	private static List<Entity> collectEntitySnapshot(Location center, int horizontal) {
 		final List<Entity> entities = new ArrayList<>();
 		final World world = center.getWorld();
 		final int maxX = (center.getBlockX() + horizontal) >> 4, maxZ = (center.getBlockZ() + horizontal) >> 4;
@@ -398,7 +410,7 @@ public class LocationUtil {
 				Collections.addAll(entities, world.getChunkAt(x, z).getEntities());
 			}
 		}
-		return entities.toArray(new Entity[entities.size()]);
+		return entities;
 	}
 
 	/**
@@ -456,7 +468,7 @@ public class LocationUtil {
 	public static <T extends Entity> List<T> getNearbyEntities(Class<T> entityType, Location center, double horizontal, double vertical, Predicate<? super T> predicate) {
 		final double centerX = center.getX(), centerZ = center.getZ();
 		final List<T> entities = new ArrayList<>();
-		for (Entity e : collectEntities(center, (int) Math.floor(horizontal))) {
+		for (Entity e : collectEntitySnapshot(center, (int) Math.floor(horizontal))) {
 			if (entityType.isAssignableFrom(e.getClass())) {
 				@SuppressWarnings("unchecked") T entity = (T) e;
 				Location entityLocation = entity.getLocation();
@@ -500,13 +512,21 @@ public class LocationUtil {
 				bY + bData.getMinY() < aY + aData.getMaxY() && aZ + aData.getMinZ() < bZ + bData.getMaxZ() && bZ + bData.getMinZ() < aZ + aData.getMaxZ();
 	}
 
+	// The first lookup can synchronously load a chunk. Keep both corner reads for
+	// multi-chunk scans, where a load or predicate may change an earlier chunk.
+	private static Chunk farCorner(World world, Chunk first, int x, int z) {
+		return first.getX() == x && first.getZ() == z ? first : world.getChunkAt(x, z);
+	}
+
 	public static <T extends Entity> List<T> getConflictingEntities(@NotNull Class<T> entityType, @NotNull final World world, @NotNull BoundingBox boundingBox, @Nullable Predicate<? super T> predicate) {
 		final List<T> entities = new ArrayList<>();
-		final Chunk minChunk = world.getChunkAt(((int) boundingBox.getMinX()) >> 4, ((int) boundingBox.getMinZ()) >> 4), maxChunk = world.getChunkAt(((int) boundingBox.getMaxX()) >> 4, ((int) boundingBox.getMaxZ()) >> 4);
+		final Chunk minChunk = world.getChunkAt(((int) boundingBox.getMinX()) >> 4, ((int) boundingBox.getMinZ()) >> 4);
+		final Chunk maxChunk = farCorner(world, minChunk, ((int) boundingBox.getMaxX()) >> 4, ((int) boundingBox.getMaxZ()) >> 4);
 		final int minX = minChunk.getX(), maxX = maxChunk.getX(), minZ = minChunk.getZ(), maxZ = maxChunk.getZ();
 		for (int x = minX; x <= maxX; x++) {
 			for (int z = minZ; z <= maxZ; z++) {
-				for (Entity e : world.getChunkAt(x, z).getEntities()) {
+				final Chunk chunk = minChunk == maxChunk ? minChunk : world.getChunkAt(x, z);
+				for (Entity e : chunk.getEntities()) {
 					if (entityType.isAssignableFrom(e.getClass())) {
 						final T entity = entityType.cast(e);
 						if (boundingBox.conflicts(entity) && (predicate == null || predicate.test(entity))) {
@@ -524,12 +544,14 @@ public class LocationUtil {
 		final World world = base.getWorld();
 		final Location center = base.getLocation();
 		final BoundaryData baseBoundary = BoundaryData.of(base.getType());
-		final Chunk minChunk = world.getChunkAt(((int) (center.getX() + baseBoundary.getMinX())) >> 4, ((int) (center.getZ() + baseBoundary.getMinZ())) >> 4), maxChunk = world.getChunkAt(((int) (center.getX() + baseBoundary.getMaxX())) >> 4, ((int) (center.getZ() + baseBoundary.getMaxZ())) >> 4);
+		final Chunk minChunk = world.getChunkAt(((int) (center.getX() + baseBoundary.getMinX())) >> 4, ((int) (center.getZ() + baseBoundary.getMinZ())) >> 4);
+		final Chunk maxChunk = farCorner(world, minChunk, ((int) (center.getX() + baseBoundary.getMaxX())) >> 4, ((int) (center.getZ() + baseBoundary.getMaxZ())) >> 4);
 		final int minX = minChunk.getX(), maxX = maxChunk.getX(), minZ = minChunk.getZ(), maxZ = maxChunk.getZ();
 		final double baseMinX = baseBoundary.getMinX() + center.getX(), baseMinY = baseBoundary.getMinY() + center.getY(), baseMinZ = baseBoundary.getMinZ() + center.getZ(), baseMaxX = baseBoundary.getMaxX() + center.getX(), baseMaxY = baseBoundary.getMaxY() + center.getY(), baseMaxZ = baseBoundary.getMaxZ() + center.getZ();
 		for (int x = minX; x <= maxX; x++) {
 			for (int z = minZ; z <= maxZ; z++) {
-				for (Entity e : world.getChunkAt(x, z).getEntities()) {
+				final Chunk chunk = minChunk == maxChunk ? minChunk : world.getChunkAt(x, z);
+				for (Entity e : chunk.getEntities()) {
 					if (entityType.isAssignableFrom(e.getClass())) {
 						final T entity = entityType.cast(e);
 						final BoundaryData boundaryData = BoundaryData.of(entity.getType());
@@ -549,11 +571,13 @@ public class LocationUtil {
 
 	public static <T> List<T> getConflictingCustomEntities(@NotNull Class<T> entityType, @NotNull final AbstractGame game, @NotNull final World world, @NotNull BoundingBox boundingBox, @Nullable Predicate<CustomEntity> predicate) {
 		final List<T> entities = new ArrayList<>();
-		final Chunk minChunk = world.getChunkAt(((int) boundingBox.getMinX()) >> 4, ((int) boundingBox.getMinZ()) >> 4), maxChunk = world.getChunkAt(((int) boundingBox.getMaxX()) >> 4, ((int) boundingBox.getMaxZ()) >> 4);
+		final Chunk minChunk = world.getChunkAt(((int) boundingBox.getMinX()) >> 4, ((int) boundingBox.getMinZ()) >> 4);
+		final Chunk maxChunk = farCorner(world, minChunk, ((int) boundingBox.getMaxX()) >> 4, ((int) boundingBox.getMaxZ()) >> 4);
 		final int minX = minChunk.getX(), maxX = maxChunk.getX(), minZ = minChunk.getZ(), maxZ = maxChunk.getZ();
 		for (int x = minX; x <= maxX; x++) {
 			for (int z = minZ; z <= maxZ; z++) {
-				for (CustomEntity e : game.getCustomEntities(world.getChunkAt(x, z))) {
+				final Chunk chunk = minChunk == maxChunk ? minChunk : world.getChunkAt(x, z);
+				for (CustomEntity e : game.getCustomEntities(chunk)) {
 					if (entityType.isAssignableFrom(e.getClass()) && boundingBox.conflicts(e.getBoundingBox()) && (predicate == null || predicate.test(e))) {
 						entities.add(entityType.cast(e));
 					}

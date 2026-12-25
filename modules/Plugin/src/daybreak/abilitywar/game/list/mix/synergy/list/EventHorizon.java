@@ -31,7 +31,7 @@ import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.metadata.FixedMetadataValue;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.LinkedList;
+import java.util.ArrayDeque;
 import java.util.function.Predicate;
 
 @AbilityManifest(name = "사건의 지평선", rank = Rank.S, species = Species.GOD, explain = {
@@ -90,12 +90,12 @@ public class EventHorizon extends Synergy implements ActiveHandler {
 	private final Duration skill = new Duration(DURATION_CONFIG.getValue() * 20, cooldownTimer) {
 
 		private final int distance = 10;
-		private LinkedList<Block> blocks;
+		private ArrayDeque<Block> blocks;
 
 		@Override
 		public void onDurationStart() {
 			center = getPlayer().getLocation();
-			this.blocks = new LinkedList<>(LocationUtil.getBlocks3D(center, distance, false, false));
+			this.blocks = new ArrayDeque<>(LocationUtil.getBlocks3D(center, distance, false, false));
 		}
 
 		@Override

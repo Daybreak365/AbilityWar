@@ -41,8 +41,6 @@ import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.projectiles.ProjectileSource;
 import org.bukkit.util.Vector;
 
-import java.util.Iterator;
-import java.util.NoSuchElementException;
 import java.util.function.Predicate;
 
 @AbilityManifest(name = "스나이퍼", rank = Rank.S, species = Species.HUMAN, explain = {
@@ -170,24 +168,13 @@ public class Sniper extends AbilityBase {
 		@Override
 		protected void run(int i) {
 			final Location newLocation = lastLocation.clone().add(forward);
-			for (Iterator<Location> iterator = new Iterator<Location>() {
-				private final Vector vectorBetween = newLocation.toVector().subtract(lastLocation.toVector()), unit = vectorBetween.clone().normalize().multiply(.35);
-				private final int amount = (int) (vectorBetween.length() / .35);
-				private int cursor = 0;
-
-				@Override
-				public boolean hasNext() {
-					return cursor < amount;
-				}
-
-				@Override
-				public Location next() {
-					if (cursor >= amount) throw new NoSuchElementException();
-					cursor++;
-					return lastLocation.clone().add(unit.clone().multiply(cursor));
-				}
-			}; iterator.hasNext(); ) {
-				final Location location = iterator.next();
+			final Vector displacement = newLocation.toVector().subtract(lastLocation.toVector());
+			final int amount = (int) (displacement.length() / .35);
+			final Vector unit = displacement.normalize().multiply(.35);
+			// Multiply from the same origin for every sample. Incremental addition drifts at block edges.
+			for (int index = 0; index < amount; index++) {
+				final int cursor = index + 1;
+				final Location location = lastLocation.clone().add(unit.getX() * cursor, unit.getY() * cursor, unit.getZ() * cursor);
 				entity.setLocation(location);
 				if (!isRunning()) {
 					return;

@@ -51,7 +51,6 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Random;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -283,24 +282,13 @@ public class PenetrationSniper extends Synergy {
 		protected void run(int i) {
 			Location newLocation = lastLocation.clone().add(forward);
 			int particleCount = 0;
-			for (Iterator<Location> iterator = new Iterator<Location>() {
-				private final Vector vectorBetween = newLocation.toVector().subtract(lastLocation.toVector()), unit = vectorBetween.clone().normalize().multiply(.1);
-				private final int amount = (int) (vectorBetween.length() / 0.1);
-				private int cursor = 0;
-
-				@Override
-				public boolean hasNext() {
-					return cursor < amount;
-				}
-
-				@Override
-				public Location next() {
-					if (cursor >= amount) throw new NoSuchElementException();
-					cursor++;
-					return lastLocation.clone().add(unit.clone().multiply(cursor));
-				}
-			}; iterator.hasNext(); ) {
-				Location location = iterator.next();
+			final Vector displacement = newLocation.toVector().subtract(lastLocation.toVector());
+			final int amount = (int) (displacement.length() / .1);
+			final Vector unit = displacement.normalize().multiply(.1);
+			// Multiply from the same origin for every sample. Incremental addition drifts at block edges.
+			for (int index = 0; index < amount; index++) {
+				final int cursor = index + 1;
+				final Location location = lastLocation.clone().add(unit.getX() * cursor, unit.getY() * cursor, unit.getZ() * cursor);
 				entity.setLocation(location);
 				Block block = location.getBlock();
 				Material type = block.getType();

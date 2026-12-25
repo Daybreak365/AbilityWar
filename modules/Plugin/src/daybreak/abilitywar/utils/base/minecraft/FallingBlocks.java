@@ -28,7 +28,8 @@ public class FallingBlocks {
 		if (ServerVersion.getVersion() >= 13)
 			fallingBlock = location.getWorld().spawnFallingBlock(location, type.createBlockData());
 		else fallingBlock = location.getWorld().spawnFallingBlock(location, type, data);
-		if (behavior != null) {
+		// TRUE never changes the landing event and therefore needs no listener or expiry task.
+		if (behavior != null && behavior != Behavior.TRUE) {
 			final BlockHandler handler = new BlockHandler() {
 				@Override
 				public void run() {
