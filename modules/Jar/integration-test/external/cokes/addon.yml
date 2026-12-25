@@ -1,0 +1,4 @@
+name=EngineChecks
+main=fixture.cokes.CokesCheck
+displayName=호환성 검사
+version=1

@@ -1,0 +1,5 @@
+name: InputSmoke
+main: InputSmoke
+version: 1
+api-version: '1.13'
+depend: [AbilityWar]

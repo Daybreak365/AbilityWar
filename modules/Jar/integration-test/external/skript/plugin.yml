@@ -1,0 +1,5 @@
+name: ExtProbe
+main: ExtProbe
+version: '1'
+api-version: '1.13'
+depend: [AbilityWar, Skript]

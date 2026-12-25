@@ -1,0 +1,4 @@
+on aw game start:
+    if aw game is running:
+        set {_actors::*} to participants of current aw game
+        send "SKRIPT TRACE running=true participants=%size of {_actors::*}%" to console
