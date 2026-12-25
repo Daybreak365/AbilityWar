@@ -1,0 +1,4 @@
+name=EngineHooks
+main=fixture.hooks.Hooks
+version=1
+displayName=게임 검사

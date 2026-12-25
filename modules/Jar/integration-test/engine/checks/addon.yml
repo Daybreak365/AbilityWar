@@ -1,0 +1,5 @@
+name=EngineChecks
+main=fixture.checks.Checks
+version=1
+displayName=능력 검사
+minVersion=v1_12_R1

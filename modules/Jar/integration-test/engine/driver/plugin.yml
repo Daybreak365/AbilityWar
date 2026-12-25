@@ -1,0 +1,5 @@
+name: EngineSmoke
+main: fixture.driver.EngineSmoke
+version: '1'
+api-version: '1.13'
+depend: [AbilityWar]
