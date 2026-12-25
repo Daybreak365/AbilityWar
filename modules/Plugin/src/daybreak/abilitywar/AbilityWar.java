@@ -68,7 +68,7 @@ public class AbilityWar extends JavaPlugin implements Provider, Listener {
 		throw new IllegalStateException("플러그인이 아직 초기화되지 않았습니다.");
 	}
 
-	private Installer installer = null;
+	private volatile Installer installer;
 	private final Commands commands = new Commands(this);
 
 	public AbilityWar() {

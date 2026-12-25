@@ -1,7 +1,9 @@
 package daybreak.abilitywar.utils.installer;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import daybreak.abilitywar.AbilityWar;
 import daybreak.abilitywar.utils.base.Formatter;
@@ -33,6 +35,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.lang.reflect.Field;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -42,16 +45,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.SortedSet;
-import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
+import java.util.function.DoubleConsumer;
 import java.util.logging.Level;
 
 /**
@@ -68,34 +68,77 @@ public class Installer {
 	private final Plugin plugin;
 
 	public Installer(String author, String repository, Plugin plugin) throws IOException, InterruptedException, ExecutionException {
-		this.plugin = plugin;
+		this(fetchReleases(new URL("https://api.github.com/repos/" + author + "/" + repository + "/releases")), plugin);
+	}
 
-		String result = "";
-		try (final BufferedReader reader = new BufferedReader(new InputStreamReader(new URL("https://api.github.com/repos/" + author + "/" + repository + "/releases").openStream(), StandardCharsets.UTF_8))) {
-			String line;
-			while ((line = reader.readLine()) != null) {
-				result = result.concat(line);
+	private static JsonArray fetchReleases(URL url) throws IOException {
+		final HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+		connection.setConnectTimeout(5000);
+		connection.setReadTimeout(10000);
+		try (final BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
+			final JsonElement data = JsonParser.parseReader(reader);
+			if (!data.isJsonArray()) throw new IOException("Expected a list of GitHub releases");
+			return data.getAsJsonArray();
+		} catch (JsonParseException ex) {
+			throw new IOException("Invalid GitHub releases", ex);
+		} finally {
+			connection.disconnect();
+		}
+	}
+
+	Installer(JsonArray releases, Plugin plugin) {
+		this.plugin = plugin;
+		final List<VersionObject> versions = new ArrayList<>(releases.size());
+		for (JsonElement element : releases) {
+			if (!element.isJsonObject()) continue;
+			final JsonObject release = element.getAsJsonObject();
+			final JsonElement assets = release.get("assets");
+			if (assets == null || !assets.isJsonArray() || assets.getAsJsonArray().size() == 0) continue;
+			final JsonElement first = assets.getAsJsonArray().get(0);
+			if (!first.isJsonObject()) continue;
+			try {
+				final VersionObject update = new VersionObject(release, first.getAsJsonObject());
+				versions.add(update);
+				versionCache.put(update.getVersion(), update);
+			} catch (IOException ignored) {
+				// An invalid asset URL must not hide the other releases.
 			}
 		}
-
-		final Map<ExecutorService, Future<VersionObject>> tasks = new LinkedHashMap<>();
-		for (JsonElement element : JsonParser.parseString(result).getAsJsonArray()) {
-			final ExecutorService service = Executors.newSingleThreadExecutor();
-			tasks.put(service, service.submit(new Callable<VersionObject>() {
-				@Override
-				public VersionObject call() throws Exception {
-					return new VersionObject(element.getAsJsonObject());
-				}
-			}));
-		}
-		final List<VersionObject> versions = new ArrayList<>(tasks.size());
-		for (Map.Entry<ExecutorService, Future<VersionObject>> entry : tasks.entrySet()) {
-			VersionObject update = entry.getValue().get();
-			entry.getKey().shutdown();
-			versions.add(update);
-			versionCache.put(update.getVersion(), update);
-		}
 		this.versions = Collections.unmodifiableList(versions);
+	}
+
+	private static String field(JsonObject json, String key, String fallback) {
+		final JsonElement value = json.get(key);
+		return value != null && value.isJsonPrimitive() ? value.getAsString() : fallback;
+	}
+
+	private static long number(JsonObject json, String key, long fallback) {
+		final JsonElement value = json.get(key);
+		if (value != null && value.isJsonPrimitive()) {
+			try {
+				return value.getAsLong();
+			} catch (NumberFormatException ignored) {}
+		}
+		return fallback;
+	}
+
+	static void copyRelease(InputStream input, OutputStream output, long expectedSize, DoubleConsumer onProgress) throws IOException {
+		final byte[] data = new byte[1024];
+		long sum = 0;
+		double lastDisplay = 0;
+		int count;
+		while ((count = input.read(data)) >= 0) {
+			output.write(data, 0, count);
+			sum += count;
+			final double progress = expectedSize > 0 ? Math.min(1.0, (double) sum / expectedSize) : 0.0;
+			if (progress - lastDisplay >= .01) {
+				lastDisplay = progress;
+				onProgress.accept(progress);
+			}
+		}
+		if (sum == 0 || (expectedSize > 0 && sum != expectedSize)) {
+			throw new IOException("Incomplete release download");
+		}
 	}
 
 	public VersionObject getVersion(String name) {
@@ -264,19 +307,18 @@ public class Installer {
 		private final int downloadCount;
 		private final String[] updates;
 
-		private VersionObject(JsonObject json) throws IOException {
-			this.version = json.get("name").getAsString();
-			this.prerelease = json.get("prerelease").getAsBoolean();
-			this.tag = json.get("tag_name").getAsString();
-			final JsonObject asset = json.get("assets").getAsJsonArray().get(0).getAsJsonObject();
-			this.downloadURL = new URL(asset.get("browser_download_url").getAsString());
-			{
-				final HttpURLConnection connection = (HttpURLConnection) downloadURL.openConnection();
-				this.fileSize = connection.getContentLengthLong();
-				connection.disconnect();
+		private VersionObject(JsonObject json, JsonObject asset) throws IOException {
+			this.tag = field(json, "tag_name", "");
+			this.version = field(json, "name", tag);
+			this.prerelease = Boolean.parseBoolean(field(json, "prerelease", "false"));
+			this.downloadURL = new URL(field(asset, "browser_download_url", ""));
+			if (!"https".equals(downloadURL.getProtocol()) && !"http".equals(downloadURL.getProtocol())) {
+				throw new IOException("Unsupported release asset URL");
 			}
-			this.downloadCount = asset.get("download_count").getAsInt();
-			this.updates = json.get("body").getAsString().split("\\n");
+			// GitHub reports bytes in the release itself. Never probe each asset at startup.
+			this.fileSize = number(asset, "size", -1);
+			this.downloadCount = (int) number(asset, "download_count", 0);
+			this.updates = field(json, "body", "").split("\\n");
 		}
 
 		public String getVersion() {
@@ -314,6 +356,7 @@ public class Installer {
 						try {
 							final HttpURLConnection connection = (HttpURLConnection) downloadURL.openConnection();
 							try (final InputStream input = connection.getInputStream()) {
+								final long expectedSize = fileSize > 0 ? fileSize : connection.getContentLengthLong();
 								final BossBar bossBar = Bukkit.createBossBar(Messager.defaultPrefix + "AbilityWar " + tag + "(" + version + ") 다운로드", BarColor.WHITE, BarStyle.SEGMENTED_12);
 								new BukkitRunnable() {
 									@Override
@@ -325,24 +368,13 @@ public class Installer {
 									}
 								}.runTask(plugin);
 								try (final FileOutputStream output = new FileOutputStream(cacheFile, false)) {
-									byte[] data = new byte[1024];
-									int count;
-									double sum = 0, lastDisplay = 0;
-									while ((count = input.read(data)) >= 0) {
-										output.write(data, 0, count);
-										sum += count;
-										final double progress = Math.max(0.0, Math.min(1.0, sum / fileSize));
-										if (progress - lastDisplay >= .01) {
-											lastDisplay = progress;
-											new BukkitRunnable() {
-												@Override
-												public void run() {
-													bossBar.setProgress(progress);
-												}
-											}.runTask(plugin);
+									copyRelease(input, output, expectedSize, progress -> new BukkitRunnable() {
+										@Override
+										public void run() {
+											bossBar.setProgress(progress);
 										}
-									}
-								} catch (Exception ex) {
+									}.runTask(plugin));
+								} finally {
 									new BukkitRunnable() {
 										@Override
 										public void run() {
@@ -350,22 +382,16 @@ public class Installer {
 											bossBar.removeAll();
 										}
 									}.runTask(plugin);
-									throw ex;
 								}
-								new BukkitRunnable() {
-									@Override
-									public void run() {
-										if (ServerVersion.getVersion() >= 10) bossBar.setVisible(false);
-										bossBar.removeAll();
-									}
-								}.runTask(plugin);
+							} finally {
+								connection.disconnect();
 							}
-							connection.disconnect();
 							Bukkit.broadcastMessage(Messager.defaultPrefix + "AbilityWar " + tag + "(" + version + ") 다운로드를 완료했습니다.");
 							Thread.sleep(1000);
 						} catch (Exception ex) {
 							ex.printStackTrace();
 							logger.log(Level.SEVERE, "설치 도중 오류가 발생하였습니다.");
+							throw new CompletionException(ex);
 						}
 					}
 				}).thenRun(new Runnable() {

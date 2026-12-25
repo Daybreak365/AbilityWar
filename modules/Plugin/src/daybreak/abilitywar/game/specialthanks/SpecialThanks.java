@@ -1,12 +1,11 @@
 package daybreak.abilitywar.game.specialthanks;
 
 import com.google.common.collect.ImmutableSet;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
-import daybreak.abilitywar.utils.base.minecraft.MojangAPI;
 import daybreak.abilitywar.utils.base.minecraft.SkinInfo;
-import daybreak.abilitywar.utils.base.minecraft.inventory.Inventories;
-import daybreak.abilitywar.utils.base.minecraft.item.Skulls;
 import daybreak.abilitywar.utils.base.minecraft.item.builder.CustomSkullBuilder;
 import org.bukkit.ChatColor;
 import org.bukkit.inventory.ItemStack;
@@ -17,12 +16,13 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
 public class SpecialThanks {
 
-	private static final Map<String, SkinInfo> skinInfos = new HashMap<>();
+	private static final Map<String, SkinInfo> skinInfos = Collections.synchronizedMap(new HashMap<>());
 
 	static {
 		CompletableFuture.runAsync(new Runnable() {
@@ -38,17 +38,77 @@ public class SpecialThanks {
 		return skinInfos.get(name);
 	}
 
-	private static void registerSkinInfo(String displayName, String uuid) {
-		try {
-			final HttpsURLConnection connection = (HttpsURLConnection) new URL("https://sessionserver.mojang.com/session/minecraft/profile/" + uuid + "?unsigned=false").openConnection();
-			if (connection.getResponseCode() == HttpsURLConnection.HTTP_OK) {
-				try (final BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
-					final JsonObject properties = JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("properties").get(0).getAsJsonObject();
-					skinInfos.put(displayName, new SkinInfo(displayName, properties.get("value").getAsString(), properties.get("signature").getAsString()));
-				}
+	private static String registerSkinInfo(String displayName, String uuid) {
+		final Profile profile = Profile.load(displayName, uuid, Profile::request);
+		if (profile.skin != null) skinInfos.put(displayName, profile.skin);
+		return profile.name;
+	}
+
+	interface ProfileSource {
+		JsonObject fetch(String uuid, boolean signed) throws IOException;
+	}
+
+	static final class Profile {
+		final String name;
+		final SkinInfo skin;
+
+		private Profile(String name, SkinInfo skin) {
+			this.name = name;
+			this.skin = skin;
+		}
+
+		// The signed profile contains the same nickname as the unsigned endpoint.
+		// Only fall back to the old nickname request when that field is unavailable.
+		static Profile load(String displayName, String uuid, ProfileSource source) {
+			JsonObject data = null;
+			try {
+				data = source.fetch(uuid, true);
+			} catch (IOException ignored) {}
+			final SkinInfo skin = skin(displayName, data);
+			String name = value(data, "name");
+			if (name == null) {
+				try {
+					name = value(source.fetch(uuid, false), "name");
+				} catch (IOException ignored) {}
 			}
-		} catch (IOException e) {
-			e.printStackTrace();
+			return new Profile(name, skin);
+		}
+
+		private static String value(JsonObject data, String key) {
+			final JsonElement field = data != null ? data.get(key) : null;
+			return field != null && field.isJsonPrimitive() ? field.getAsString() : null;
+		}
+
+		private static SkinInfo skin(String displayName, JsonObject data) {
+			final JsonElement properties = data != null ? data.get("properties") : null;
+			if (properties == null || !properties.isJsonArray()) return null;
+			for (JsonElement element : properties.getAsJsonArray()) {
+				if (!element.isJsonObject()) continue;
+				final JsonObject property = element.getAsJsonObject();
+				final String propertyName = value(property, "name");
+				if (propertyName != null && !"textures".equals(propertyName)) continue;
+				final String texture = value(property, "value"), signature = value(property, "signature");
+				if (texture != null && signature != null) return new SkinInfo(displayName, texture, signature);
+			}
+			return null;
+		}
+
+		private static JsonObject request(String uuid, boolean signed) throws IOException {
+			final URL url = new URL("https://sessionserver.mojang.com/session/minecraft/profile/" + uuid + (signed ? "?unsigned=false" : ""));
+			final HttpsURLConnection connection = (HttpsURLConnection) url.openConnection();
+			connection.setConnectTimeout(5000);
+			connection.setReadTimeout(10000);
+			try {
+				if (connection.getResponseCode() != HttpsURLConnection.HTTP_OK) return null;
+				try (final BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
+					final JsonElement data = JsonParser.parseReader(reader);
+					return data.isJsonObject() ? data.getAsJsonObject() : null;
+				}
+			} catch (JsonParseException ex) {
+				throw new IOException("Invalid Mojang profile", ex);
+			} finally {
+				connection.disconnect();
+			}
 		}
 	}
 
@@ -255,27 +315,16 @@ public class SpecialThanks {
 
 		private final String displayName;
 		private final String[] description;
-		private String name;
+		private volatile String name;
 
 		public SpecialThank(String displayName, String uuid, String... description) {
 			this.displayName = displayName;
-			CompletableFuture.runAsync(new Runnable() {
-				@Override
-				public void run() {
-					try {
-						final String name = MojangAPI.getNickname(uuid);
-						Inventories.common.setItem(0, Skulls.createSkull(name));
-						registerSkinInfo(displayName, uuid);
-						SpecialThank.this.name = name;
-					} catch (IOException e) {
-						SpecialThank.this.name = null;
-					}
-				}
-			});
 			this.description = new String[description.length];
 			for (int i = 0; i < description.length; i++) {
 				this.description[i] = ChatColor.WHITE + description[i];
 			}
+			// Construct skulls in SpecialThanksGUI on the server thread.
+			CompletableFuture.runAsync(() -> this.name = registerSkinInfo(displayName, uuid));
 		}
 
 		public String getDisplayName() {
