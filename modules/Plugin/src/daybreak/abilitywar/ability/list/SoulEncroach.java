@@ -243,13 +243,9 @@ public class SoulEncroach extends AbilityBase implements ActiveHandler {
 			if (count % 6 == 0) {
 				final Location baseLocation = headLocation.clone().subtract(0, 1.4, 0);
 				final float yaw = lastVictim.getLocation().getYaw();
-				for (Location loc : PARTICLES_WHITE_LAYER.rotateAroundAxisY(-yaw).toLocations(baseLocation)) {
-					ParticleLib.REDSTONE.spawnParticle(loc, WHITE);
-				}
+				ParticleLib.REDSTONE.spawnFrame(PARTICLES_WHITE_LAYER.rotateAroundAxisY(-yaw).toLocations(baseLocation), WHITE);
 				PARTICLES_WHITE_LAYER.rotateAroundAxisY(yaw);
-				for (Location loc : PARTICLES_BLACK_LAYER.rotateAroundAxisY(-yaw).toLocations(baseLocation)) {
-					ParticleLib.REDSTONE.spawnParticle(loc, BLACK);
-				}
+				ParticleLib.REDSTONE.spawnFrame(PARTICLES_BLACK_LAYER.rotateAroundAxisY(-yaw).toLocations(baseLocation), BLACK);
 				PARTICLES_BLACK_LAYER.rotateAroundAxisY(yaw);
 			}
 		}

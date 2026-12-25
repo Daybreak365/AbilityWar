@@ -168,13 +168,7 @@ public class Nex extends AbilityBase implements ActiveHandler {
 
 		@Override
 		public void run(int count) {
-			float yaw = getPlayer().getLocation().getYaw();
-			for (Location loc : NEX_WING.getLeft().clone().rotateAroundAxisY(-yaw + 30).toLocations(getPlayer().getLocation().clone().subtract(0, 0.5, 0))) {
-				ParticleLib.REDSTONE.spawnParticle(loc, COLOR_DARK);
-			}
-			for (Location loc : NEX_WING.getRight().clone().rotateAroundAxisY(-yaw - 30).toLocations(getPlayer().getLocation().clone().subtract(0, 0.5, 0))) {
-				ParticleLib.REDSTONE.spawnParticle(loc, COLOR_DARK);
-			}
+			drawWings();
 		}
 
 		@Override
@@ -191,19 +185,19 @@ public class Nex extends AbilityBase implements ActiveHandler {
 							ability();
 							stop(false);
 						}
-						float yaw = getPlayer().getLocation().getYaw();
-						for (Location loc : NEX_WING.getLeft().clone().rotateAroundAxisY(-yaw + 30).toLocations(getPlayer().getLocation().clone().subtract(0, 0.5, 0))) {
-							ParticleLib.REDSTONE.spawnParticle(loc, COLOR_DARK);
-						}
-						for (Location loc : NEX_WING.getRight().clone().rotateAroundAxisY(-yaw - 30).toLocations(getPlayer().getLocation().clone().subtract(0, 0.5, 0))) {
-							ParticleLib.REDSTONE.spawnParticle(loc, COLOR_DARK);
-						}
+						drawWings();
 					} else stop(false);
 				}
 			}.setPeriod(TimeUnit.TICKS, 4).start();
 		}
 
 	}.setPeriod(TimeUnit.TICKS, 4).register();
+
+	private void drawWings() {
+		final float yaw = getPlayer().getLocation().getYaw();
+		ParticleLib.REDSTONE.spawnFrame(NEX_WING.getLeft().rotatedLocations(getPlayer().getLocation().subtract(0, 0.5, 0), -yaw + 30), COLOR_DARK);
+		ParticleLib.REDSTONE.spawnFrame(NEX_WING.getRight().rotatedLocations(getPlayer().getLocation().subtract(0, 0.5, 0), -yaw - 30), COLOR_DARK);
+	}
 
 	@SubscribeEvent
 	private void onEntityDamage(EntityDamageEvent e) {

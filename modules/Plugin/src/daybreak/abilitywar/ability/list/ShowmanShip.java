@@ -16,9 +16,9 @@ import daybreak.abilitywar.utils.base.math.NumberUtil;
 import daybreak.abilitywar.utils.base.math.geometry.Circle;
 import daybreak.abilitywar.utils.base.minecraft.FireworkUtil;
 import daybreak.abilitywar.utils.base.minecraft.GroundRing;
+import daybreak.abilitywar.utils.base.minecraft.GroundRingFx;
 import daybreak.abilitywar.utils.base.minecraft.damage.Damages;
 import daybreak.abilitywar.utils.base.minecraft.entity.health.event.PlayerSetHealthEvent;
-import daybreak.abilitywar.utils.library.ParticleLib;
 import daybreak.abilitywar.utils.library.PotionEffects;
 import org.bukkit.Color;
 import org.bukkit.FireworkEffect.Type;
@@ -184,9 +184,7 @@ public class ShowmanShip extends AbilityBase {
 				PotionEffects.INCREASE_DAMAGE.addPotionEffect(getPlayer(), 4, 2, true);
 				color = POWERFUL;
 			}
-			for (Location loc : GroundRing.sample(playerLocation, circle)) {
-				ParticleLib.REDSTONE.spawnParticle(getPlayer(), loc, color);
-			}
+			GroundRingFx.show(getPlayer(), playerLocation, radius, color, GroundRing.sample(playerLocation, circle));
 		}
 
 	}.setPeriod(TimeUnit.TICKS, 1).register();

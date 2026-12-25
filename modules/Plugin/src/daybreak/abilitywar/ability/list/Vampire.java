@@ -208,22 +208,16 @@ public class Vampire extends AbilityBase implements ActiveHandler {
 				blood = 0;
 				count = 1;
 			}
-			for (Location location : GroundRing.sample(getPlayer().getLocation(), circle)) {
-				ParticleLib.REDSTONE.spawnParticle(location, COLOR_BLOOD_RED);
-			}
+			ParticleLib.REDSTONE.spawnFrame(GroundRing.sample(getPlayer().getLocation(), circle), COLOR_BLOOD_RED);
 			for (Damageable target : targets) {
 				Location startLocation = target.getLocation();
 				ParticleLib.HEART.spawnParticle(startLocation.clone().add(Line.vectorAt(startLocation, getPlayer().getLocation(), 10, count - 1)));
 			}
 
 			float yaw = getPlayer().getLocation().getYaw();
-			for (Location loc : leftWing.rotateAroundAxisY(-yaw + 30).toLocations(getPlayer().getLocation().clone().subtract(0, 0.5, 0))) {
-				ParticleLib.REDSTONE.spawnParticle(loc, COLOR_BLOOD_RED);
-			}
+			ParticleLib.REDSTONE.spawnFrame(leftWing.rotateAroundAxisY(-yaw + 30).toLocations(getPlayer().getLocation().clone().subtract(0, 0.5, 0)), COLOR_BLOOD_RED);
 			leftWing.rotateAroundAxisY(yaw - 30);
-			for (Location loc : rightWing.rotateAroundAxisY(-yaw - 30).toLocations(getPlayer().getLocation().clone().subtract(0, 0.5, 0))) {
-				ParticleLib.REDSTONE.spawnParticle(loc, COLOR_BLOOD_RED);
-			}
+			ParticleLib.REDSTONE.spawnFrame(rightWing.rotateAroundAxisY(-yaw - 30).toLocations(getPlayer().getLocation().clone().subtract(0, 0.5, 0)), COLOR_BLOOD_RED);
 			rightWing.rotateAroundAxisY(yaw + 30);
 			final Location playerLocation = getPlayer().getLocation();
 			final double floorY = LocationUtil.getFloorYAt(getPlayer().getWorld(), playerLocation.getY(), playerLocation.getBlockX(), playerLocation.getBlockZ()) + 2;

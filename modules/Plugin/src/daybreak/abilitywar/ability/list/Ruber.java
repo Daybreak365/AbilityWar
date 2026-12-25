@@ -182,9 +182,7 @@ public class Ruber extends AbilityBase implements ActiveHandler {
 					SoundLib.ENTITY_EVOKER_PREPARE_ATTACK.playSound(target);
 				}
 				SoundLib.ENTITY_EVOKER_PREPARE_ATTACK.playSound(getPlayer());
-				for (Location location : GroundRing.sample(getPlayer().getLocation(), circle)) {
-					ParticleLib.REDSTONE.spawnParticle(location, DARK_RED);
-				}
+				ParticleLib.REDSTONE.spawnFrame(GroundRing.sample(getPlayer().getLocation(), circle), DARK_RED);
 				plagueCooldown.start();
 			}
 		}

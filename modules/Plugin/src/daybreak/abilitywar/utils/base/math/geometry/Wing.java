@@ -1,6 +1,8 @@
 package daybreak.abilitywar.utils.base.math.geometry;
 
 import daybreak.abilitywar.utils.base.collect.Pair;
+import daybreak.abilitywar.utils.base.math.FastMath;
+import org.bukkit.Location;
 import org.bukkit.util.Vector;
 
 public class Wing extends Shape {
@@ -28,6 +30,19 @@ public class Wing extends Shape {
 
 	public static Pair<Wing, Wing> of(boolean[][] shape) {
 		return Pair.of(new Wing(shape, false), new Wing(shape, true));
+	}
+
+	/** Same coordinates as clone().rotateAroundAxisY(angle).toLocations(center), without copying the wing. */
+	public Location[] rotatedLocations(Location center, double angle) {
+		if (angle < 0) angle = 360 + (angle % 360.0);
+		final double radians = Math.toRadians(angle), sin = FastMath.sin(radians), cos = FastMath.cos(radians);
+		final Location[] points = new Location[size()];
+		for (int i = 0; i < points.length; i++) {
+			final Vector v = get(i);
+			final double x = v.getX(), z = v.getZ();
+			points[i] = center.clone().add(cos * x + sin * z, v.getY(), -sin * x + cos * z);
+		}
+		return points;
 	}
 
 	@Override

@@ -167,9 +167,7 @@ public class Solar extends AbilityBase implements ActiveHandler {
 		@Override
 		protected void run(int count) {
 			Location baseLoc = getPlayer().getLocation().clone().add(vector).add(0, 1.3, 0);
-			for (Location loc : crescentVectors.toLocations(baseLoc)) {
-				ParticleLib.REDSTONE.spawnParticle(loc, RGB.WHITE);
-			}
+			ParticleLib.REDSTONE.spawnFrame(crescentVectors.toLocations(baseLoc), RGB.WHITE);
 			crescentVectors.rotateAroundAxis(axis, 40);
 		}
 

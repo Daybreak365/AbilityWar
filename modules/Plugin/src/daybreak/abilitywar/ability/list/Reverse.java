@@ -82,9 +82,7 @@ public class Reverse extends AbilityBase implements ActiveHandler {
 
 		@Override
 		protected void run(int count) {
-			for (final Location location : GroundRing.sample(getPlayer().getLocation(), circleVectors)) {
-				ParticleLib.REDSTONE.spawnParticle(location, PURPLE);
-			}
+			ParticleLib.REDSTONE.spawnFrame(GroundRing.sample(getPlayer().getLocation(), circleVectors), PURPLE);
 		}
 
 		@EventHandler

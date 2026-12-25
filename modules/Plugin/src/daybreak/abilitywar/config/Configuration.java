@@ -178,6 +178,15 @@ public class Configuration {
 			return get(ConfigNodes.GAME_VISUAL_EFFECT);
 		}
 
+		/**
+		 * A single synchronous particle loop needs one disk check. Read the live
+		 * cache at each later point so callbacks that toggle effects still apply.
+		 */
+		public static boolean getVisualEffect(boolean checkFile) {
+			if (checkFile || !isLoaded() || isError()) return getVisualEffect();
+			return (Boolean) cache.get(ConfigNodes.GAME_VISUAL_EFFECT).getValue();
+		}
+
 		public static int getAbilityChangeCount() {
 			return get(ConfigNodes.GAME_ABILITY_CHANGE_COUNT);
 		}

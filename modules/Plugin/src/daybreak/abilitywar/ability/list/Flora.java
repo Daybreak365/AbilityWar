@@ -114,8 +114,9 @@ public class Flora extends AbilityBase implements ActiveHandler {
 			}
 
 			Location center = getPlayer().getLocation();
+			final ParticleLib.ColouredParticle.Frame frame = ParticleLib.REDSTONE.frame();
 			for (Location location : GroundRing.sample(center, radius.circle)) {
-				ParticleLib.REDSTONE.spawnParticle(location.subtract(0, y - 1, 0), type.color);
+				frame.spawnParticle(location.subtract(0, y - 1, 0), type.color);
 			}
 
 			if (type.equals(EffectType.SPEED)) {

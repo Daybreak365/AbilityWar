@@ -247,6 +247,7 @@ public class TimeRewind extends AbilityBase implements ActiveHandler {
 				final ListIterator<Moment> listIterator = new LinkedList<>(moments).listIterator(moments.size() - 1);
 				if (!listIterator.hasPrevious()) return;
 				listIterator.previous();
+				final ParticleLib.ColouredParticle.Frame frame = ParticleLib.REDSTONE.frame();
 				while (listIterator.hasPrevious()) {
 					if (momentCount++ > 5) return;
 					final Location base;
@@ -276,7 +277,7 @@ public class TimeRewind extends AbilityBase implements ActiveHandler {
 							return base.clone().add(unit.clone().multiply(cursor));
 						}
 					}; iterator.hasNext(); ) {
-						ParticleLib.REDSTONE.spawnParticle(iterator.next().add(0, 1, 0), COLOUR);
+						frame.spawnParticle(iterator.next().add(0, 1, 0), COLOUR);
 					}
 					listIterator.previous();
 					listIterator.previous();

@@ -139,16 +139,17 @@ public class Hacker extends AbilityBase implements ActiveHandler {
 					y -= 0.1;
 				}
 
+				final ParticleLib.ColouredParticle.Frame frame = ParticleLib.REDSTONE.frame();
 				if (Seasons.isChristmas()) {
 					for (Location location : circle.toLocations(target.getLocation().add(0, y, 0)))
-						ParticleLib.REDSTONE.spawnParticle(location, random.pick(CHRISTMAS_COLORS));
+						frame.spawnParticle(location, random.pick(CHRISTMAS_COLORS));
 					for (Location location : circle.toLocations(target.getLocation().add(0, 2.0 - y, 0)))
-						ParticleLib.REDSTONE.spawnParticle(location, random.pick(CHRISTMAS_COLORS));
+						frame.spawnParticle(location, random.pick(CHRISTMAS_COLORS));
 				} else {
 					for (Location location : circle.toLocations(target.getLocation().add(0, y, 0)))
-						ParticleLib.REDSTONE.spawnParticle(location, PURPLE);
+						frame.spawnParticle(location, PURPLE);
 					for (Location location : circle.toLocations(target.getLocation().add(0, 2.0 - y, 0)))
-						ParticleLib.REDSTONE.spawnParticle(location, PURPLE);
+						frame.spawnParticle(location, PURPLE);
 				}
 			}
 		}

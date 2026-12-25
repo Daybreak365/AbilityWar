@@ -185,9 +185,7 @@ public class PenetrationSniper extends Synergy {
 		OnHitBehavior GRAVITY = new OnHitBehavior() {
 			@Override
 			public void onHit(PenetrationSniper ability, Damageable damager, Damageable victim) {
-				for (Location location : sphere.toLocations(victim.getLocation())) {
-					ParticleLib.REDSTONE.spawnParticle(location, PURPLE);
-				}
+				ParticleLib.REDSTONE.spawnFrame(sphere.toLocations(victim.getLocation()), PURPLE);
 				for (LivingEntity entity : LocationUtil.getNearbyEntities(LivingEntity.class, victim.getLocation(), 4, 4, new Predicate<Entity>() {
 					@Override
 					public boolean test(Entity entity) {

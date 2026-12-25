@@ -270,8 +270,9 @@ public class Developer extends AbilityBase implements ActiveHandler, TargetHandl
                     new AbilityTimer(TaskType.NORMAL, 20) {
                         @Override
                         protected void run(int count) {
+                            final ParticleLib.ColouredParticle.Frame frame = ParticleLib.REDSTONE.frame();
                             for (Vector vector : rootCircle) {
-                                ParticleLib.REDSTONE.spawnParticle(player.getLocation().clone().add(vector).add(0, count / 20.0 * 2, 0), RGB.AQUA);
+                                frame.spawnParticle(player.getLocation().clone().add(vector).add(0, count / 20.0 * 2, 0), RGB.AQUA);
                             }
                         }
                     }.setPeriod(TimeUnit.TICKS, 1).start();
@@ -290,8 +291,9 @@ public class Developer extends AbilityBase implements ActiveHandler, TargetHandl
                     @Override
                     protected void run(int count) {
                         circle.rotateAroundAxisY(17);
+                        final ParticleLib.ColouredParticle.Frame frame = ParticleLib.REDSTONE.frame();
                         for (Vector vector : circle) {
-                            ParticleLib.REDSTONE.spawnParticle(location.clone().add(vector).add(0, (count - 6) / 5.0 * 2, 0), RGB.WHITE);
+                            frame.spawnParticle(location.clone().add(vector).add(0, (count - 6) / 5.0 * 2, 0), RGB.WHITE);
                         }
                     }
                 }.setPeriod(TimeUnit.TICKS, 1).start();

@@ -207,6 +207,7 @@ public class Liberator extends AbilityBase implements ActiveHandler {
 			final Location playerLocation = getPlayer().getLocation().clone().add(0, 1, 0);
 			ParticleLib.SMOKE_NORMAL.spawnParticle(playerLocation, .25, .25, .25, 10, .001);
 			final Location applied = playerLocation.clone().add(direction);
+			final ParticleLib.ColouredParticle.Frame frame = ParticleLib.REDSTONE.frame();
 			for (Iterator<Location> iterator = new Iterator<Location>() {
 				private final Vector vectorBetween = applied.toVector().subtract(playerLocation.toVector()), unit = vectorBetween.clone().normalize().multiply(.1);
 				private final int amount = (int) (vectorBetween.length() / .1);
@@ -224,7 +225,7 @@ public class Liberator extends AbilityBase implements ActiveHandler {
 					return playerLocation.clone().add(unit.clone().multiply(cursor));
 				}
 			}; iterator.hasNext(); ) {
-				ParticleLib.REDSTONE.spawnParticle(iterator.next(), DARK_RED);
+				frame.spawnParticle(iterator.next(), DARK_RED);
 			}
 			if (count == 30) {
 				NMS.setWorldBorder(getPlayer(), worldBorder);

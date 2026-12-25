@@ -157,6 +157,7 @@ public class Ghoul extends AbilityBase {
 		@Override
 		protected void run(int count) {
 			final Vector direction = base.getDirection().setY(0).normalize(), axis = VectorUtil.rotateAroundAxisY(direction.clone(), 90);
+			final ParticleLib.ColouredParticle.Frame frame = ParticleLib.REDSTONE.frame();
 			for (int i = 0; i < 8; i++) {
 				final double radians = 0.78539816339744830961566084581988 + 0.06544984694978735913463840381832 * ((count - 1) * 8 + i);
 				final double cos = FastMath.cos(radians), sin = FastMath.sin(radians);
@@ -169,7 +170,7 @@ public class Ghoul extends AbilityBase {
 							).multiply(component.radius)
 					).subtract(0, .75, 0);
 					for (int y = 0; y < 3; y++) {
-						ParticleLib.REDSTONE.spawnParticle(loc.add(0, .5, 0), component.color);
+						frame.spawnParticle(loc.add(0, .5, 0), component.color);
 					}
 				}
 			}

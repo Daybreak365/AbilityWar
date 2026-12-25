@@ -315,9 +315,7 @@ public class VictoryBySword extends AbilityBase implements TargetHandler {
 				effect.removePotionEffect(target);
 			}
 			if (count % 4 == 0) {
-				for (Location loc : locations) {
-					ParticleLib.REDSTONE.spawnParticle(loc, COLOR);
-				}
+				ParticleLib.REDSTONE.spawnFrame(locations, COLOR);
 			}
 		}
 

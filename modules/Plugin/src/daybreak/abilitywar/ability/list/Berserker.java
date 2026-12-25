@@ -290,10 +290,11 @@ public class Berserker extends AbilityBase implements ActiveHandler {
                     this.lastParticle = current;
                     final Location playerLocation = getPlayer().getLocation();
                     final double divided = Math.PI / 13, minusYaw = -LocationUtil.getYaw(damager.getLocation().toVector().subtract(playerLocation.toVector()));
+                    final ParticleLib.ColouredParticle.Frame frame = ParticleLib.REDSTONE.frame();
                     for (double radians = 0; radians <= 1.5707963267948966192313216916398; radians += divided) {
                         double sin = FastMath.sin(radians), z = FastMath.cos(radians);
                         for (double phi = divided; phi < 6.283185307179586476925286766559; phi += divided) {
-                            ParticleLib.REDSTONE.spawnParticle(playerLocation.clone().add(VectorUtil.rotateAroundAxisY(new Vector(sin * FastMath.cos(phi), sin * FastMath.sin(phi), z), minusYaw)).add(0, 1, 0), RGB.RED);
+                            frame.spawnParticle(playerLocation.clone().add(VectorUtil.rotateAroundAxisY(new Vector(sin * FastMath.cos(phi), sin * FastMath.sin(phi), z), minusYaw)).add(0, 1, 0), RGB.RED);
                         }
                     }
                 }

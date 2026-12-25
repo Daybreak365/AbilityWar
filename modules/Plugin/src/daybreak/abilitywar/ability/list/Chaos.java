@@ -145,11 +145,12 @@ public class Chaos extends AbilityBase implements ActiveHandler {
 			if (count % 2 == 0) {
 				ParticleLib.SMOKE_LARGE.spawnParticle(center, 1.4, 1.4, 1.4, 35, 0.05);
 			}
+			final ParticleLib.ColouredParticle.Frame frame = ParticleLib.REDSTONE.frame();
 			for (Vector point : pCircle.rotateAroundAxisX(-5).rotateAroundAxisZ(5).rotateAroundAxisY(3)) {
-				ParticleLib.REDSTONE.spawnParticle(center.clone().add(point), BLACK);
+				frame.spawnParticle(center.clone().add(point), BLACK);
 			}
 			for (Vector point : sCircle.rotateAroundAxisX(5).rotateAroundAxisZ(-5).rotateAroundAxisY(-6)) {
-				ParticleLib.REDSTONE.spawnParticle(center.clone().add(point), BLACK);
+				frame.spawnParticle(center.clone().add(point), BLACK);
 			}
 			for (Entity entity : LocationUtil.getNearbyEntities(Entity.class, center, distance, distance, predicate)) {
 				if (entity instanceof Player) {

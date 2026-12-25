@@ -22,6 +22,8 @@ import daybreak.abilitywar.patch.list.Patches;
 import daybreak.abilitywar.utils.base.Messager;
 import daybreak.abilitywar.utils.base.logging.Logger;
 import daybreak.abilitywar.utils.base.math.FastMath;
+import daybreak.abilitywar.utils.base.minecraft.GroundRingFx;
+import daybreak.abilitywar.utils.base.minecraft.block.SnowTerrain;
 import daybreak.abilitywar.utils.base.minecraft.server.ServerType;
 import daybreak.abilitywar.utils.base.minecraft.version.NMSVersion;
 import daybreak.abilitywar.utils.base.minecraft.version.ServerVersion;
@@ -105,6 +107,10 @@ public class AbilityWar extends JavaPlugin implements Provider, Listener {
 	public void onEnable() {
 		if (!ServerVersion.compatVersion(this)) return;
 		getCommand("AbilityWar").setExecutor(commands);
+		GroundRingFx.register(this);
+		if (ServerType.is(ServerType.PAPER) && ServerVersion.getVersion() >= 20 && Bukkit.getOnlinePlayers().isEmpty()) {
+			SnowTerrain.prepare();
+		}
 		Bukkit.getPluginManager().registerEvents(this, this);
 		AddonLoader.loadAll();
 		AddonLoader.enableAll();

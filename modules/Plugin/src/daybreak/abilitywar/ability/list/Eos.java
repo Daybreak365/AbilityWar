@@ -210,6 +210,7 @@ public class Eos extends AbilityBase implements ActiveHandler {
 
 		@Override
 		protected void run(int count) {
+			final ParticleLib.ColouredParticle.Frame frame = ParticleLib.REDSTONE.frame();
 			final Location newLocation = lastLocation.clone().add(direction);
 			for (Iterator<Location> iterator = new Iterator<Location>() {
 				private final Vector vectorBetween = newLocation.toVector().subtract(lastLocation.toVector()), unit = vectorBetween.clone().normalize().multiply(.1);
@@ -229,10 +230,10 @@ public class Eos extends AbilityBase implements ActiveHandler {
 				}
 			}; iterator.hasNext(); ) {
 				Location location = iterator.next();
-				ParticleLib.REDSTONE.spawnParticle(location, color);
+				frame.spawnParticle(location, color);
 				radians += 0.15707963267948966192313216916398;
 				radius -= (startRadius / (distance * 10));
-				ParticleLib.REDSTONE.spawnParticle(location.clone().add(
+				frame.spawnParticle(location.clone().add(
 						VectorUtil.rotateAroundAxisY(new Vector(FastMath.cos(radians), FastMath.sin(radians), 0), -yaw).multiply(radius)
 				), circleColor);
 			}

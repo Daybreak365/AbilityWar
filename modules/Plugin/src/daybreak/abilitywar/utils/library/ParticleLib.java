@@ -165,7 +165,8 @@ public class ParticleLib {
 
 		// Only immutable base RGB instances can be reused. Addons may override getColor().
 		// Keep DustOptions out of signatures so 1.12 can still load this class.
-		private volatile Dust lastDust;
+		// Two bounded slots also cover alternating colours (e.g. Synchronize).
+		private volatile Dust lastDust, previousDust;
 
 		private static final class Dust {
 			final RGB rgb;
@@ -175,15 +176,80 @@ public class ParticleLib {
 				this.rgb = rgb;
 				this.options = new Particle.DustOptions(rgb.getColor(), 1);
 			}
+
+			boolean matches(RGB other) {
+				return rgb == other || (rgb.red == other.red && rgb.green == other.green && rgb.blue == other.blue);
+			}
 		}
 
 		Object dustOptions(RGB rgb) {
 			if (rgb.getClass() != RGB.class) return new Particle.DustOptions(rgb.getColor(), 1);
 			final Dust cached = lastDust;
-			if (cached != null && cached.rgb == rgb) return cached.options;
+			if (cached != null && cached.matches(rgb)) return cached.options;
+			final Dust previous = previousDust;
+			if (previous != null && previous.matches(rgb)) return previous.options;
 			final Dust replacement = new Dust(rgb);
+			previousDust = cached;
 			lastDust = replacement;
 			return replacement.options;
+		}
+
+		/**
+		 * Use a new frame for each synchronous group of points. Nothing is queued,
+		 * combined or sent to a different audience. Never retain across ticks.
+		 */
+		public Frame frame() {
+			return new Frame(ServerVersion.getVersion() >= 13 && particle != null
+					&& particle.getDataType().equals(Particle.DustOptions.class), Configuration.Settings::getVisualEffect);
+		}
+
+		public void spawnFrame(Location[] locations, RGB rgb) {
+			final Frame frame = frame();
+			for (Location location : locations) frame.spawnParticle(location, rgb);
+		}
+
+		public void spawnFrame(Iterable<Location> locations, RGB rgb) {
+			final Frame frame = frame();
+			for (Location location : locations) frame.spawnParticle(location, rgb);
+		}
+
+		interface Visibility {
+			boolean enabled(boolean checkFile);
+		}
+
+		public final class Frame {
+			private final boolean dust;
+			private final Visibility visibility;
+			private boolean first = true;
+
+			Frame(boolean dust, Visibility visibility) {
+				this.dust = dust;
+				this.visibility = visibility;
+			}
+
+			private boolean enabled() {
+				final boolean enabled = visibility.enabled(first);
+				first = false;
+				return enabled && particle != null;
+			}
+
+			public void spawnParticle(Player player, Location location, RGB rgb) {
+				if (!enabled()) return;
+				if (dust) {
+					player.spawnParticle(particle, location, 0, 0, 0, 0, dustOptions(rgb));
+				} else {
+					player.spawnParticle(particle, location, 0, rgb.getRed(), rgb.getGreen(), rgb.getBlue(), null);
+				}
+			}
+
+			public void spawnParticle(Location location, RGB rgb) {
+				if (!enabled()) return;
+				if (dust) {
+					location.getWorld().spawnParticle(particle, location, 0, 0, 0, 0, dustOptions(rgb));
+				} else {
+					location.getWorld().spawnParticle(particle, location, 0, rgb.getRed(), rgb.getGreen(), rgb.getBlue(), null);
+				}
+			}
 		}
 
 		public void spawnParticle(Player player, Location location, RGB rgb) {

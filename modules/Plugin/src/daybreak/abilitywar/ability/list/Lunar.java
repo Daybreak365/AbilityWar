@@ -155,9 +155,7 @@ public class Lunar extends AbilityBase implements ActiveHandler {
 		@Override
 		protected void run(int count) {
 			Location baseLoc = getPlayer().getLocation().clone().add(vector).add(0, 1.3, 0);
-			for (Location loc : crescentVectors.toLocations(baseLoc)) {
-				ParticleLib.REDSTONE.spawnParticle(loc, MOONLIGHT_COLOUR);
-			}
+			ParticleLib.REDSTONE.spawnFrame(crescentVectors.toLocations(baseLoc), MOONLIGHT_COLOUR);
 			crescentVectors.rotateAroundAxis(axis, 40);
 		}
 
@@ -259,12 +257,13 @@ public class Lunar extends AbilityBase implements ActiveHandler {
 
 		@Override
 		protected void run(int count) {
+			final ParticleLib.ColouredParticle.Frame frame = ParticleLib.REDSTONE.frame();
 			final double divided = 6.283185307179586 / 6;
 			for (int i = 1; i <= 6; i++) {
 				final double radians = divided * i;
 				final Vector offset = new Vector(FastMath.cos(radians) * radius, 0, FastMath.sin(radians) * radius);
 				for (Location loc : BIG_CRESCENT.clone().rotateAroundAxisZ(90).rotateAroundAxisY(-Math.toDegrees(radians)).toLocations(baseLocation)) {
-					ParticleLib.REDSTONE.spawnParticle(loc.add(offset), MOONLIGHT_COLOUR);
+					frame.spawnParticle(loc.add(offset), MOONLIGHT_COLOUR);
 				}
 			}
 		}

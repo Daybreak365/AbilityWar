@@ -149,8 +149,9 @@ public class Magnet extends AbilityBase implements ActiveHandler {
 			}
 			if (count % 3 == 0) {
 				final Location base = getCenter().add(0, 1, 0);
+				final ParticleLib.ColouredParticle.Frame frame = ParticleLib.REDSTONE.frame();
 				for (Point2D point2D : ARROW) {
-					ParticleLib.REDSTONE.spawnParticle(base.clone().add(VectorUtil.rotateAroundAxisY(point2D, -armorStand.getLocation().getYaw())), point2D.getColor());
+					frame.spawnParticle(base.clone().add(VectorUtil.rotateAroundAxisY(point2D, -armorStand.getLocation().getYaw())), point2D.getColor());
 				}
 			}
 		}

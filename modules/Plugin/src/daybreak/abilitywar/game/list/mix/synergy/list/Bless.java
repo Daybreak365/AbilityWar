@@ -90,12 +90,13 @@ public class Bless extends Synergy implements ActiveHandler {
 
 		@Override
 		public void onDurationProcess(int seconds) {
+			final ParticleLib.ColouredParticle.Frame frame = ParticleLib.REDSTONE.frame();
 			if (count <= 10) {
 				double playerY = getPlayer().getLocation().getY();
 				for (Iterator<Location> iterator = Circle.iteratorOf(center, currentRadius * (count / 10.0), count * 16); iterator.hasNext(); ) {
 					Location loc = iterator.next();
 					loc.setY(LocationUtil.getFloorYAt(loc.getWorld(), playerY, loc.getBlockX(), loc.getBlockZ()) + 0.1);
-					ParticleLib.REDSTONE.spawnParticle(loc, PINK);
+					frame.spawnParticle(loc, PINK);
 				}
 
 				final Note note;
@@ -128,7 +129,7 @@ public class Bless extends Synergy implements ActiveHandler {
 				for (Iterator<Location> iterator = Circle.iteratorOf(center, currentRadius, (int) (currentRadius * 16)); iterator.hasNext(); ) {
 					Location loc = iterator.next();
 					loc.setY(LocationUtil.getFloorYAt(loc.getWorld(), playerY, loc.getBlockX(), loc.getBlockZ()) + 0.1);
-					ParticleLib.REDSTONE.spawnParticle(loc, PINK);
+					frame.spawnParticle(loc, PINK);
 				}
 
 				if (soundCount % 5 == 0) {

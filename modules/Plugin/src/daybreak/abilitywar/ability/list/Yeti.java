@@ -15,7 +15,6 @@ import daybreak.abilitywar.utils.library.PotionEffects;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
-import org.bukkit.block.BlockFace;
 import org.jetbrains.annotations.NotNull;
 
 @AbilityManifest(name = "설인", rank = Rank.S, species = Species.HUMAN, explain = {
@@ -59,8 +58,9 @@ public class Yeti extends AbilityBase implements ActiveHandler {
 
 		@Override
 		public void run(int count) {
-			Material m = getPlayer().getLocation().getBlock().getType();
-			Material bm = getPlayer().getLocation().subtract(0, 1, 0).getBlock().getType();
+			Location feet = getPlayer().getLocation();
+			Material m = feet.getBlock().getType();
+			Material bm = feet.subtract(0, 1, 0).getBlock().getType();
 			if (m.equals(Material.SNOW) || bm.equals(Material.SNOW) || bm.equals(Material.SNOW_BLOCK) || bm.equals(Material.ICE) || bm.equals(Material.PACKED_ICE)) {
 				PotionEffects.SPEED.addPotionEffect(getPlayer(), 5, 1, true);
 				PotionEffects.INCREASE_DAMAGE.addPotionEffect(getPlayer(), 5, 0, true);
@@ -86,8 +86,7 @@ public class Yeti extends AbilityBase implements ActiveHandler {
 		@Override
 		public void run(int sec) {
 			for (Block block : LocationUtil.getBlocks2D(center, count, true, true, true)) {
-				Block below = block.getRelative(BlockFace.DOWN);
-				terrain.cover(below.getType() == Material.SNOW ? below : block);
+				terrain.coverFloor(block);
 			}
 			count++;
 		}

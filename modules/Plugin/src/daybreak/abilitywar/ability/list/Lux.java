@@ -252,8 +252,9 @@ public class Lux extends AbilityBase implements ActiveHandler {
 		@Override
 		protected void run(int count) {
 			final double criterionY = getPlayer().getLocation().getY();
+			final ParticleLib.ColouredParticle.Frame frame = ParticleLib.REDSTONE.frame();
 			for (Entry<Location, Boolean> entry : dots.entrySet()) {
-				ParticleLib.REDSTONE.spawnParticle(LocationUtil.floorY(entry.getKey(), criterionY), getColor(entry.getValue()));
+				frame.spawnParticle(LocationUtil.floorY(entry.getKey(), criterionY), getColor(entry.getValue()));
 			}
 			for (LivingEntity livingEntity : LocationUtil.getEntitiesInCircle(LivingEntity.class, center, radius, predicate)) {
 				if (!isApplied(livingEntity)) continue;

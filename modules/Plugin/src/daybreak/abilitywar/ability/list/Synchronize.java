@@ -93,13 +93,14 @@ public class Synchronize extends AbilityBase implements ActiveHandler {
 	private final Duration skill = new Duration(DURATION_CONFIG.getValue() * 20, cooldown) {
 		@Override
 		protected void onDurationProcess(int count) {
+			final ParticleLib.ColouredParticle.Frame frame = ParticleLib.REDSTONE.frame();
 			for (int i = 0; i < 10; i++) {
 				final int index = count * 10 + i;
 				for (final double d : RADIANS) {
 					final double radians = 0.00411233516712056609118103791661 * index + d;
 					final double cos = FastMath.cos(radians), sin = FastMath.sin(radians);
-					ParticleLib.REDSTONE.spawnParticle(getPlayer().getLocation().clone().add(cos * 10, FastMath.sin(0.01644934066848226436472415166644 * index) + 1.25, sin * 10), FIRST);
-					ParticleLib.REDSTONE.spawnParticle(getPlayer().getLocation().clone().add(cos * 10, FastMath.cos(0.01644934066848226436472415166644 * index + 1.5707963267948966192313216916398) + 1.25, sin * 10), SECOND);
+					frame.spawnParticle(getPlayer().getLocation().clone().add(cos * 10, FastMath.sin(0.01644934066848226436472415166644 * index) + 1.25, sin * 10), FIRST);
+					frame.spawnParticle(getPlayer().getLocation().clone().add(cos * 10, FastMath.cos(0.01644934066848226436472415166644 * index + 1.5707963267948966192313216916398) + 1.25, sin * 10), SECOND);
 				}
 			}
 			if (count % 6 == 0) {
@@ -167,11 +168,12 @@ public class Synchronize extends AbilityBase implements ActiveHandler {
 		@Override
 		protected void run(int count) {
 			if (getPlayer().equals(target)) return;
+			final ParticleLib.ColouredParticle.Frame frame = ParticleLib.REDSTONE.frame();
 			for (int i = 0; i < 3; i++) {
 				if (flag) {
-					ParticleLib.REDSTONE.spawnParticle(getPlayer().getLocation().clone().add(Line.vectorAt(getPlayer().getLocation(), target.getLocation(), 18, (3 * count) - 2 + i)).add(0, 1, 0), color);
+					frame.spawnParticle(getPlayer().getLocation().clone().add(Line.vectorAt(getPlayer().getLocation(), target.getLocation(), 18, (3 * count) - 2 + i)).add(0, 1, 0), color);
 				} else {
-					ParticleLib.REDSTONE.spawnParticle(target.getLocation().clone().add(Line.vectorAt(target.getLocation(), getPlayer().getLocation(), 18, (3 * count) - 2 + i)).add(0, 1, 0), color);
+					frame.spawnParticle(target.getLocation().clone().add(Line.vectorAt(target.getLocation(), getPlayer().getLocation(), 18, (3 * count) - 2 + i)).add(0, 1, 0), color);
 				}
 			}
 		}
