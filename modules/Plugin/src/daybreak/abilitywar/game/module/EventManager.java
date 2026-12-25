@@ -1,13 +1,11 @@
 package daybreak.abilitywar.game.module;
 
-import com.google.common.collect.Multimap;
 import com.google.common.collect.MultimapBuilder;
 import com.google.common.collect.SetMultimap;
 import daybreak.abilitywar.AbilityWar;
 import daybreak.abilitywar.utils.base.reflect.ReflectionUtil.FieldUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.event.Event;
-import org.bukkit.event.EventException;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
@@ -37,13 +35,15 @@ public final class EventManager implements ListenerModule {
 		}
 	}
 
-	@SuppressWarnings("unchecked")
-	private static Class<? extends Event> getHandlerListDeclaringClass(Class<? extends Event> eventClass) {
-		for (Field field : FieldUtil.getAllFields(eventClass, HandlerList.class)) {
-			return (Class<? extends Event>) field.getDeclaringClass();
+	private static final ClassValue<Class<? extends Event>> HANDLER_OWNER = new ClassValue<Class<? extends Event>>() {
+		@Override
+		protected Class<? extends Event> computeValue(Class<?> type) {
+			for (Field field : FieldUtil.getAllFields(type, HandlerList.class)) {
+				return field.getDeclaringClass().asSubclass(Event.class);
+			}
+			return null;
 		}
-		return null;
-	}
+	};
 
 	public void register(final EventObserver observer) {
 		observers.get(observer.eventPriority).register(observer);
@@ -75,8 +75,10 @@ public final class EventManager implements ListenerModule {
 
 	}
 
+	// Existing diagnostic plugins inspect the per-priority Map of multimaps.
+	// It remains the single source of truth for registration and ordering.
 	private class Observers extends HashMap<Class<? extends Event>, SetMultimap<Integer, EventObserver>> implements EventExecutor {
-
+		private final Map<Class<? extends Event>, EventObserver[]> snapshots = new HashMap<>();
 		private final EventPriority eventPriority;
 
 		private Observers(final EventPriority eventPriority) {
@@ -89,22 +91,25 @@ public final class EventManager implements ListenerModule {
 
 		@NotNull
 		public SetMultimap<Integer, EventObserver> getNotNull(final Class<? extends Event> key) {
-			final SetMultimap<Integer, EventObserver> got = super.get(key);
-			if (got == null) {
-				final SetMultimap<Integer, EventObserver> multimap = MultimapBuilder.treeKeys().hashSetValues().build();
-				super.put(key, multimap);
-				return multimap;
-			} else {
-				return got;
+			return computeIfAbsent(key, type -> MultimapBuilder.treeKeys().hashSetValues().build());
+		}
+
+		// Async chat and synchronous dispatch can overlap. Never hold this
+		// lock while invoking an addon. Nested events see the original routes.
+		private synchronized EventObserver[] begin(Class<? extends Event> type) {
+			EventObserver[] snapshot = snapshots.get(type);
+			if (snapshot == null) {
+				final SetMultimap<Integer, EventObserver> entries = get(type);
+				if (entries == null) return null;
+				snapshot = entries.values().toArray(new EventObserver[entries.size()]);
+				snapshots.put(type, snapshot);
 			}
-		}
-
-		private void iterationStarted() {
 			iterations++;
+			return snapshot;
 		}
 
-		private void iterationEnded() {
-			if ((iterations = Math.max(0, iterations - 1)) == 0) {
+		private synchronized void iterationEnded() {
+			if (--iterations == 0 && (!toUnregister.isEmpty() || !toRegister.isEmpty())) {
 				for (final Iterator<EventObserver> iterator = toUnregister.iterator(); iterator.hasNext();) {
 					unregister0(iterator.next());
 					iterator.remove();
@@ -116,7 +121,7 @@ public final class EventManager implements ListenerModule {
 			}
 		}
 
-		private void register(final EventObserver observer) {
+		private synchronized void register(final EventObserver observer) {
 			if (iterations != 0) {
 				toRegister.add(observer);
 				return;
@@ -132,14 +137,14 @@ public final class EventManager implements ListenerModule {
 		}
 
 		private void register1(final Class<? extends Event> eventClass, final EventObserver observer) {
-			final Class<? extends Event> handlerDeclaringClass = getHandlerListDeclaringClass(eventClass);
+			final Class<? extends Event> handlerDeclaringClass = HANDLER_OWNER.get(eventClass);
 			if (handlerDeclaringClass != null && registeredEvents.add(handlerDeclaringClass)) {
 				Bukkit.getPluginManager().registerEvent(handlerDeclaringClass, EventManager.this, this.eventPriority, this, AbilityWar.getPlugin());
 			}
-			getNotNull(eventClass).put(observer.priority, observer);
+			if (getNotNull(eventClass).put(observer.priority, observer)) snapshots.remove(eventClass);
 		}
 
-		private void unregister(final EventObserver observer) {
+		private synchronized void unregister(final EventObserver observer) {
 			if (iterations != 0) {
 				toUnregister.add(observer);
 				return;
@@ -155,24 +160,18 @@ public final class EventManager implements ListenerModule {
 		}
 
 		private void unregister1(final Class<? extends Event> eventClass, final EventObserver observer) {
-			final Multimap<Integer, EventObserver> priorityMap = super.get(eventClass);
-			if (priorityMap != null) {
-				priorityMap.remove(observer.priority, observer);
-			}
+			final SetMultimap<Integer, EventObserver> entries = get(eventClass);
+			if (entries != null && entries.remove(observer.priority, observer)) snapshots.remove(eventClass);
 		}
 
 		@Override
-		public void execute(@NotNull Listener listener, @NotNull Event event) throws EventException {
-			final Class<? extends Event> eventClass = event.getClass();
-			if (containsKey(eventClass)) {
-				iterationStarted();
-				try {
-					for (EventObserver value : getNotNull(eventClass).values()) {
-						value.onEvent(event);
-					}
-				} finally {
-					iterationEnded();
-				}
+		public void execute(@NotNull Listener listener, @NotNull Event event) {
+			final EventObserver[] snapshot = begin(event.getClass());
+			if (snapshot == null) return;
+			try {
+				for (EventObserver observer : snapshot) observer.onEvent(event);
+			} finally {
+				iterationEnded();
 			}
 		}
 

@@ -3,18 +3,10 @@ package daybreak.abilitywar.game;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
-import com.google.common.collect.MultimapBuilder;
-import com.google.common.collect.SetMultimap;
 import daybreak.abilitywar.AbilityWar;
 import daybreak.abilitywar.ability.AbilityBase;
-import daybreak.abilitywar.ability.AbilityBase.ClickType;
 import daybreak.abilitywar.ability.AbilityFactory;
 import daybreak.abilitywar.ability.AbilityFactory.AbilityRegistration;
-import daybreak.abilitywar.ability.decorator.ActiveHandler;
-import daybreak.abilitywar.ability.decorator.TargetHandler;
-import daybreak.abilitywar.ability.event.AbilityActiveSkillEvent;
-import daybreak.abilitywar.ability.event.AbilityPreActiveSkillEvent;
-import daybreak.abilitywar.ability.event.AbilityPreTargetEvent;
 import daybreak.abilitywar.config.game.GameSettings;
 import daybreak.abilitywar.game.AbstractGame.Participant.ActionbarNotification.ActionbarChannel;
 import daybreak.abilitywar.game.event.GameEndEvent;
@@ -26,12 +18,8 @@ import daybreak.abilitywar.game.manager.GameFactory;
 import daybreak.abilitywar.game.manager.GameFactory.GameRegistration;
 import daybreak.abilitywar.game.manager.effect.registry.EffectRegistry.EffectRegistration;
 import daybreak.abilitywar.game.manager.object.CommandHandler;
-import daybreak.abilitywar.game.module.DeathManager;
 import daybreak.abilitywar.game.module.EventManager;
 import daybreak.abilitywar.game.module.Module;
-import daybreak.abilitywar.game.module.ModuleBase;
-import daybreak.abilitywar.utils.base.Hashes;
-import daybreak.abilitywar.utils.base.collect.ManagedIterationHashSet;
 import daybreak.abilitywar.utils.base.concurrent.SimpleTimer;
 import daybreak.abilitywar.utils.base.concurrent.TimeUnit;
 import daybreak.abilitywar.utils.base.io.FileUtil;
@@ -42,17 +30,12 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
-import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.BlockFace;
-import org.bukkit.entity.Entity;
-import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.event.Event.Result;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
-import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -61,19 +44,17 @@ import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Set;
 import java.util.StringJoiner;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 public abstract class AbstractGame extends SimpleTimer implements IGame, Listener, CommandHandler {
@@ -88,39 +69,27 @@ public abstract class AbstractGame extends SimpleTimer implements IGame, Listene
 
 	public enum GameUpdate {START, END}
 
-	private final Set<AbstractGame.Observer> observers = new HashSet<>();
+	private final GameSession session = new GameSession();
 
 	public final void attachObserver(AbstractGame.Observer observer) {
-		observers.add(observer);
+		session.attach(observer);
 	}
 
 	public final void detachObserver(AbstractGame.Observer observer) {
-		observers.remove(observer);
+		session.detach(observer);
 	}
 
-	private final Map<Class<? extends Module>, Module> modules = new HashMap<>();
-
 	public final <M extends Module> M addModule(final @NotNull M module) throws IllegalStateException {
-		final Class<? extends Module> type = module.getClass();
-		final ModuleBase base = type.getAnnotation(ModuleBase.class);
-		if (base == null || base.value() == Module.class) throw new IllegalStateException("There is no valid @ModuleBase for " + type.getName() + " module.");
-		if (modules.containsKey(base.value())) throw new IllegalStateException("Module with " + base.value().getName() + " base is already registered.");
-		modules.put(base.value(), module);
-		module.register();
-		return module;
+		return session.addModule(module);
 	}
 
 	public final boolean hasModule(final Class<? extends Module> type) {
-		return modules.containsKey(type);
+		return session.hasModule(type);
 	}
 
 	public final <M extends Module> M getModule(final Class<M> type) {
-		final Module module = modules.get(type);
-		return module != null ? type.cast(module) : null;
+		return session.getModule(type);
 	}
-
-	private boolean restricted = true;
-	private boolean gameStarted = false;
 
 	private final GameRegistration<?> registration;
 	protected final ParticipantStrategy participantStrategy;
@@ -248,11 +217,11 @@ public abstract class AbstractGame extends SimpleTimer implements IGame, Listene
 	}
 
 	public boolean isRestricted() {
-		return restricted;
+		return session.restricted;
 	}
 
 	public void setRestricted(final boolean restricted) {
-		this.restricted = restricted;
+		session.restricted = restricted;
 		for (Participant participant : getParticipants()) {
 			if (participant.hasAbility()) {
 				participant.getAbility().setRestricted(restricted);
@@ -261,13 +230,13 @@ public abstract class AbstractGame extends SimpleTimer implements IGame, Listene
 	}
 
 	public boolean isGameStarted() {
-		return gameStarted;
+		return session.started;
 	}
 
 	protected void startGame() {
-		this.gameStarted = true;
-		observers.forEach(observer -> observer.update(GameUpdate.START));
-		if (!restricted) {
+		session.started = true;
+		session.notifyObservers(GameUpdate.START);
+		if (!session.restricted) {
 			for (Participant participant : getParticipants()) {
 				if (participant.hasAbility()) {
 					participant.getAbility().setRestricted(false);
@@ -289,11 +258,8 @@ public abstract class AbstractGame extends SimpleTimer implements IGame, Listene
 			participant.removeAbility();
 		}
 		HandlerList.unregisterAll(this);
-		for (final Iterator<Module> iterator = modules.values().iterator(); iterator.hasNext();) {
-			iterator.next().unregister();
-			iterator.remove();
-		}
-		observers.forEach(observer -> observer.update(GameUpdate.END));
+		session.unregisterModules();
+		session.notifyObservers(GameUpdate.END);
 		Bukkit.broadcastMessage("§7게임이 중지되었습니다.");
 		Bukkit.getPluginManager().callEvent(new GameEndEvent(this));
 	}
@@ -313,7 +279,7 @@ public abstract class AbstractGame extends SimpleTimer implements IGame, Listene
 		protected Participant(@NotNull Player player) {
 			this.player = player;
 			this.listener = new Listener() {
-				private long lastClick = System.currentTimeMillis();
+				private final ParticipantInput input = new ParticipantInput(AbstractGame.this, Participant.this);
 
 				@EventHandler
 				public void onPlayerLogin(PlayerLoginEvent e) {
@@ -324,79 +290,12 @@ public abstract class AbstractGame extends SimpleTimer implements IGame, Listene
 
 				@EventHandler
 				public void onPlayerInteract(PlayerInteractEvent e) {
-					if (e.useItemInHand() == Result.DENY || e.getAction() == Action.PHYSICAL) return;
-					final Player player = e.getPlayer();
-					if (player.equals(getPlayer()) && hasAbility()) {
-						final AbilityBase ability = getAbility();
-						if (ability instanceof ActiveHandler && !ability.isRestricted()) {
-							final Material material = player.getInventory().getItemInMainHand().getType();
-							if (NMS.hasCooldown(player, material)) return;
-							if (ability.usesMaterial(material)) {
-								final long current = System.currentTimeMillis();
-								if (current - lastClick >= 250) {
-									final ClickType clickType = e.getAction().equals(Action.RIGHT_CLICK_AIR) || e.getAction().equals(Action.RIGHT_CLICK_BLOCK) ? ClickType.RIGHT_CLICK : ClickType.LEFT_CLICK;
-									final AbilityPreActiveSkillEvent preEvent = new AbilityPreActiveSkillEvent(ability, material, clickType);
-									Bukkit.getPluginManager().callEvent(preEvent);
-									if (!preEvent.isCancelled()) {
-										this.lastClick = current;
-										if (((ActiveHandler) ability).ActiveSkill(material, clickType)) {
-											Bukkit.getPluginManager().callEvent(new AbilityActiveSkillEvent(ability, material, clickType));
-											ability.getPlayer().sendMessage("§d능력을 사용하였습니다.");
-										}
-									}
-								}
-							}
-						}
-					}
+					input.interact(e);
 				}
 
 				@EventHandler
 				public void onPlayerInteractAtEntity(PlayerInteractAtEntityEvent e) {
-					if (e.isCancelled()) return;
-					final Player player = e.getPlayer();
-					if (player.equals(getPlayer()) && !e.isCancelled() && hasAbility()) {
-						final AbilityBase ability = getAbility();
-						if ((ability instanceof ActiveHandler || ability instanceof TargetHandler) && !ability.isRestricted()) {
-							final Material material = player.getInventory().getItemInMainHand().getType();
-							if (NMS.hasCooldown(player, material)) return;
-							if (ability.usesMaterial(material)) {
-								long current = System.currentTimeMillis();
-								if (current - lastClick >= 250) {
-									if (ability instanceof ActiveHandler && ((ActiveHandler) ability).ActiveSkill(material, ClickType.RIGHT_CLICK)) {
-										Bukkit.getPluginManager().callEvent(new AbilityActiveSkillEvent(ability, material, ClickType.RIGHT_CLICK));
-										ability.getPlayer().sendMessage("§d능력을 사용하였습니다.");
-										return;
-									}
-									if (ability instanceof TargetHandler) {
-										final Entity targetEntity = e.getRightClicked();
-										if (targetEntity instanceof LivingEntity) {
-											if (targetEntity instanceof Player) {
-												final Player targetPlayer = (Player) targetEntity;
-												if (isParticipating(targetPlayer)) {
-													if (AbstractGame.this instanceof DeathManager.Handler && ((DeathManager.Handler) AbstractGame.this).getDeathManager().isExcluded(targetPlayer))
-														return;
-													if (!getParticipant(targetPlayer).attributes().TARGETABLE.getValue())
-														return;
-
-													this.lastClick = current;
-													final AbilityPreTargetEvent event = new AbilityPreTargetEvent(ability, material, targetPlayer);
-													if (!event.isCancelled()) {
-														((TargetHandler) ability).TargetSkill(event.getMaterial(), event.getTarget());
-													}
-												}
-											} else {
-												this.lastClick = current;
-												final AbilityPreTargetEvent event = new AbilityPreTargetEvent(ability, material, (LivingEntity) targetEntity);
-												if (!event.isCancelled()) {
-													((TargetHandler) ability).TargetSkill(event.getMaterial(), event.getTarget());
-												}
-											}
-										}
-									}
-								}
-							}
-						}
-					}
+					input.interactAtEntity(e);
 				}
 
 				@EventHandler
@@ -579,52 +478,66 @@ public abstract class AbstractGame extends SimpleTimer implements IGame, Listene
 				start();
 			}
 
+			// Do not traverse permanent channels on every idle second. The
+			// hint may stay true until the next tick following a removal.
+			private boolean hasExpiringChannels;
+
+			private String compose() {
+				if (!contentsChanged) return lastString;
+				final StringJoiner joiner = new StringJoiner(ChatColor.WHITE + " | ");
+				for (ActionbarChannel channel : channels) {
+					if (channel.string != null) joiner.add(channel.string);
+				}
+				return joiner.toString();
+			}
+
+			private void send(String text) {
+				// Repeated updates refresh the client. The final empty packet clears it.
+				if (!text.isEmpty() || !lastString.isEmpty()) {
+					NMS.sendActionbar(getPlayer(), text, 0, 20, 20);
+					lastString = text;
+				}
+			}
+
 			private void update() {
-				String string = lastString;
-				if (contentsChanged) {
-					final StringJoiner joiner = new StringJoiner(ChatColor.WHITE + " | ");
-					for (ActionbarChannel channel : channels) {
-						if (channel.string != null) {
-							joiner.add(channel.string);
-						}
-					}
-					string = joiner.toString();
-				}
-				// Repeated updates still refresh the client's display duration.
-				if (!string.isEmpty() || !lastString.isEmpty()) {
-					NMS.sendActionbar(getPlayer(), string, 0, 20, 20);
-					this.lastString = string;
-				}
+				send(compose());
 				contentsChanged = false;
 			}
 
 			@Override
 			protected void run(int count) {
-				boolean updated = false;
-				for (ActionbarChannel channel : channels) {
-					if (channel.seconds > 0) {
-						if (--channel.seconds == 0) {
-							channel.string = null;
-							contentsChanged = true;
-							updated = true;
+				boolean expired = false;
+				if (hasExpiringChannels) {
+					hasExpiringChannels = false;
+					for (ActionbarChannel channel : channels) {
+						if (channel.seconds > 0) {
+							if (--channel.seconds == 0) {
+								channel.string = null;
+								contentsChanged = expired = true;
+							} else {
+								hasExpiringChannels = true;
+							}
 						}
 					}
 				}
-				if (updated) {
-					update();
-				} else {
-					if (!lastString.isEmpty()) {
-						NMS.sendActionbar(getPlayer(), lastString, 0, 20, 20);
-					}
-				}
+				if (expired) update();
+				else send(lastString);
 			}
 
 			public ActionbarChannel newChannel() {
 				return new ActionbarChannel();
 			}
 
+			/** The owner can release a short-lived channel immediately. */
+			public ActionbarChannel newChannel(Consumer<ActionbarChannel> onUnregister) {
+				final ActionbarChannel channel = newChannel();
+				channel.onUnregister = onUnregister;
+				return channel;
+			}
+
 			public class ActionbarChannel {
 
+				private Consumer<ActionbarChannel> onUnregister;
 				private String string;
 				private int seconds = 0;
 
@@ -645,6 +558,7 @@ public abstract class AbstractGame extends SimpleTimer implements IGame, Listene
 					if (!Objects.equals(this.string, string)) contentsChanged = true;
 					this.string = string;
 					this.seconds = seconds;
+					if (seconds > 0) hasExpiringChannels = true;
 					ActionbarNotification.this.update();
 					return this;
 				}
@@ -652,6 +566,9 @@ public abstract class AbstractGame extends SimpleTimer implements IGame, Listene
 				public void unregister() {
 					channels.remove(this);
 					contentsChanged = true;
+					final Consumer<ActionbarChannel> release = onUnregister;
+					onUnregister = null;
+					if (release != null) release.accept(this);
 					ActionbarNotification.this.update();
 				}
 
@@ -665,13 +582,11 @@ public abstract class AbstractGame extends SimpleTimer implements IGame, Listene
 
 	}
 
-	private final Set<GameTimer> runningTimers = new ManagedIterationHashSet<>();
-
 	/**
 	 * 현재 실행중인 모든 {@link GameTimer}를 반환합니다.
 	 */
 	public final Set<GameTimer> getRunningTimers() {
-		return Collections.unmodifiableSet(runningTimers);
+		return session.getRunningTimers();
 	}
 
 	/**
@@ -680,18 +595,14 @@ public abstract class AbstractGame extends SimpleTimer implements IGame, Listene
 	 * @param type 종료할 타이머 타입
 	 */
 	public final void stopTimers(final @NotNull Class<? extends GameTimer> type) {
-		runningTimers.forEach(gameTimer -> {
-			if (type.isAssignableFrom(gameTimer.getClass())) {
-				gameTimer.stop(false);
-			}
-		});
+		session.stopTimers(type);
 	}
 
 	/**
 	 * 현재 실행중인 {@link GameTimer}를 모두 종료합니다.
 	 */
 	public final void stopTimers() {
-		runningTimers.forEach(gameTimer -> gameTimer.stop(true));
+		session.stopTimers();
 	}
 
 	public abstract class GameTimer extends daybreak.abilitywar.utils.base.concurrent.SimpleTimer {
@@ -701,23 +612,23 @@ public abstract class AbstractGame extends SimpleTimer implements IGame, Listene
 			attachObserver(new SimpleTimer.Observer() {
 				@Override
 				public void onStart() {
-					runningTimers.add(GameTimer.this);
+					session.track(GameTimer.this);
 				}
 				@Override
 				public void onEnd() {
-					runningTimers.remove(GameTimer.this);
+					session.untrack(GameTimer.this);
 				}
 				@Override
 				public void onSilentEnd() {
-					runningTimers.remove(GameTimer.this);
+					session.untrack(GameTimer.this);
 				}
 				@Override
 				public void onResume() {
-					runningTimers.add(GameTimer.this);
+					session.track(GameTimer.this);
 				}
 				@Override
 				public void onPause() {
-					runningTimers.remove(GameTimer.this);
+					session.untrack(GameTimer.this);
 				}
 			});
 		}
@@ -741,13 +652,27 @@ public abstract class AbstractGame extends SimpleTimer implements IGame, Listene
 
 	}
 
-	private final SetMultimap<Integer, CustomEntity> customEntities = MultimapBuilder.hashKeys().hashSetValues().build();
+	private final CustomEntityIndex<CustomEntity> customEntities = new CustomEntityIndex<>();
 
 	public List<CustomEntity> getCustomEntities(Chunk chunk) {
-		return new ArrayList<>(customEntities.get(Hashes.hashCode(chunk.getX(), chunk.getZ())));
+		return customEntities.snapshot(chunk.getX(), chunk.getZ());
 	}
 
+	// An addon may override getLocation(). Avoid skipping its call or
+	// replacing its result when optimizing built-in projectile movement.
+	private static final ClassValue<Boolean> DIRECT_LOCATION = new ClassValue<Boolean>() {
+		@Override
+		protected Boolean computeValue(Class<?> type) {
+			try {
+				return type.getMethod("getLocation").getDeclaringClass() == CustomEntity.class;
+			} catch (ReflectiveOperationException | SecurityException | LinkageError ignored) {
+				return false;
+			}
+		}
+	};
+
 	public abstract class CustomEntity {
+		private final boolean directLocation = DIRECT_LOCATION.get(getClass());
 
 		private boolean valid = true;
 		private final CustomEntityBoundingBox boundingBox = new CustomEntityBoundingBox(0, 0, 0, 0, 0, 0);
@@ -760,8 +685,7 @@ public abstract class AbstractGame extends SimpleTimer implements IGame, Listene
 			this.x = x;
 			this.y = y;
 			this.z = z;
-			this.lastChunkHash = Hashes.hashCode((int) x >> 4, (int) z >> 4);
-			customEntities.put(lastChunkHash, this);
+			this.lastChunkHash = customEntities.add(this, x, z);
 		}
 
 		public World getWorld() {
@@ -803,22 +727,20 @@ public abstract class AbstractGame extends SimpleTimer implements IGame, Listene
 		}
 
 		public void setLocation(Location location) {
-			final CustomEntitySetLocationEvent event = new CustomEntitySetLocationEvent(this, location);
+			// Recheck each sample: a callback can register a listener mid-flight.
+			final CustomEntitySetLocationEvent event = directLocation && location.getClass() == Location.class
+					&& CustomEntitySetLocationEvent.getHandlerList().getRegisteredListeners().length == 0
+					? null : new CustomEntitySetLocationEvent(this, location);
 			this.world = Preconditions.checkNotNull(location.getWorld());
 			this.x = location.getX();
 			this.y = location.getY();
 			this.z = location.getZ();
 			updateLocation();
-			Bukkit.getPluginManager().callEvent(event);
+			if (event != null) Bukkit.getPluginManager().callEvent(event);
 		}
 
 		private void updateLocation() {
-			final int chunkHash = Hashes.hashCode((int) x >> 4, (int) z >> 4);
-			if (this.lastChunkHash != chunkHash) {
-				customEntities.remove(lastChunkHash, this);
-				this.lastChunkHash = chunkHash;
-				customEntities.put(chunkHash, this);
-			}
+			this.lastChunkHash = customEntities.move(this, lastChunkHash, x, z);
 		}
 
 		public Location getLocation() {
@@ -836,7 +758,7 @@ public abstract class AbstractGame extends SimpleTimer implements IGame, Listene
 
 		public void remove() {
 			this.valid = false;
-			customEntities.remove(lastChunkHash, this);
+			customEntities.remove(this, lastChunkHash);
 			onRemove();
 		}
 
@@ -855,7 +777,7 @@ public abstract class AbstractGame extends SimpleTimer implements IGame, Listene
 
 			@Override
 			public @NotNull Vector getCenter() {
-				return CustomEntity.this.getLocation().toVector();
+				return directLocation ? new Vector(x, y, z) : CustomEntity.this.getLocation().toVector();
 			}
 
 			@Override

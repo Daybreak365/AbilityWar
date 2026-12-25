@@ -58,7 +58,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedList;
-import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Map.Entry;
 import java.util.Queue;
 import java.util.Set;
@@ -185,7 +185,7 @@ public abstract class AbilityBase {
 	private final Multimap<Class<? extends Event>, EventObserver> eventhandlers = HashMultimap.create();
 	private final Set<AbilityTimer> timers = new ManagedIterationHashSet<>(), runningTimers = new ManagedIterationHashSet<>();
 	private final Queue<AbilityTimer> pausedTimers = new LinkedList<>();
-	private final List<ActionbarChannel> actionbarChannels = new LinkedList<>();
+	private final Set<ActionbarChannel> actionbarChannels = new LinkedHashSet<>();
 	private final Restriction restriction;
 	private boolean destroyed;
 
@@ -206,20 +206,22 @@ public abstract class AbilityBase {
 			final Pair<Method, SubscribeEvent> pair = entry.getValue();
 			final SubscribeEvent subscriber = pair.getRight();
 			final Method method = pair.getLeft();
+			final boolean onlyRelevant = subscriber.onlyRelevant(), ignoreCancelled = subscriber.ignoreCancelled();
 			final EventObserver observer = new EventObserver(entry.getKey(), subscriber.eventPriority(), subscriber.priority(), Arrays.asList(subscriber.childs())) {
 				@Override
 				protected void onEvent(final Event event) {
 					if (isRestricted()) return;
-					if (subscriber.onlyRelevant()
+					if (onlyRelevant
 							&& ((event instanceof AbilityEvent && !AbilityBase.this.equals(((AbilityEvent) event).getAbility()))
 							|| (event instanceof ParticipantEvent && !getParticipant().equals(((ParticipantEvent) event).getParticipant()))
 							|| (event instanceof PlayerEvent && !getPlayer().equals(((PlayerEvent) event).getPlayer()))
 							|| (event instanceof EntityEvent && !getPlayer().equals(((EntityEvent) event).getEntity())))) {
 						return;
 					}
-					if (subscriber.ignoreCancelled() && event instanceof Cancellable && ((Cancellable) event).isCancelled()) return;
+					if (ignoreCancelled && event instanceof Cancellable && ((Cancellable) event).isCancelled()) return;
 					try {
-						ReflectionUtil.setAccessible(method).invoke(AbilityBase.this, event);
+						if (!method.isAccessible()) ReflectionUtil.setAccessible(method);
+						method.invoke(AbilityBase.this, event);
 					} catch (IllegalAccessException | IllegalArgumentException ex) {
 						logger.error(method.getDeclaringClass().getName() + ":" + method.getName() + "를 호출하는 도중 오류가 발생하였습니다.");
 						ex.printStackTrace();
@@ -310,7 +312,8 @@ public abstract class AbilityBase {
 		for (GameTimer timer : pausedTimers) {
 			timer.stop(true);
 		}
-		for (ActionbarChannel channel : actionbarChannels) {
+		// unregister() also releases the ability's reference.
+		for (ActionbarChannel channel : actionbarChannels.toArray(new ActionbarChannel[0])) {
 			channel.unregister();
 		}
 	}
@@ -478,7 +481,7 @@ public abstract class AbilityBase {
 
 	public final ActionbarChannel newActionbarChannel() {
 		if (destroyed) throw new IllegalStateException();
-		final ActionbarChannel channel = participant.actionbar().newChannel();
+		final ActionbarChannel channel = participant.actionbar().newChannel(actionbarChannels::remove);
 		actionbarChannels.add(channel);
 		return channel;
 	}
