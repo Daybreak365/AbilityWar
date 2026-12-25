@@ -10,10 +10,13 @@ import java.util.Arrays;
 /** Standalone Paper 1.12.2 build 1620 test. Never install on a live server. */
 public final class TerrainLoad extends JavaPlugin implements Runnable {
     private final Location[] positions = new Location[30];
-    private final long[] elapsed = new long[100], cpu = new long[100], allocated = new long[100];
+    private final int windows = Integer.getInteger("terrain.windows", 1);
+    private final int size = windows * 100;
+    private final long[] elapsed = new long[size], cpu = new long[size], allocated = new long[size];
+    private final long[] ticks = new long[size];
     private final com.sun.management.ThreadMXBean bean =
             (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-    private int tick = -80;
+    private int tick = -Integer.getInteger("terrain.warmup", 80);
     private long checksum;
     private long[] serverTimes;
 
@@ -38,8 +41,11 @@ public final class TerrainLoad extends JavaPlugin implements Runnable {
     }
 
     @Override public void run() {
-        if (tick == 100) {
-            getLogger().info("TERRAIN RESULT hash=" + checksum + " msptNs=" + Arrays.toString(serverTimes.clone()));
+        // At the beginning of the next tick, the server's circular buffer
+        // holds exactly the preceding 100 complete tick durations.
+        if (tick > 0 && tick % 100 == 0) System.arraycopy(serverTimes, 0, ticks, tick - 100, 100);
+        if (tick == size) {
+            getLogger().info("TERRAIN RESULT hash=" + checksum + " msptNs=" + Arrays.toString(ticks));
             getLogger().info("TERRAIN workNs=" + Arrays.toString(elapsed));
             getLogger().info("TERRAIN cpuNs=" + Arrays.toString(cpu));
             getLogger().info("TERRAIN allocated=" + Arrays.toString(allocated));
@@ -49,7 +55,7 @@ public final class TerrainLoad extends JavaPlugin implements Runnable {
         long tid = Thread.currentThread().getId();
         long bytes = bean.getThreadAllocatedBytes(tid), startCpu = bean.getCurrentThreadCpuTime(), start = System.nanoTime();
         for (int i = 0; i < positions.length; i++) {
-            int radius = 1 + (tick + 90 + i) % 15;
+            int radius = 1 + Math.floorMod(tick + i, 15);
             for (Block block : LocationUtil.getBlocks2D(positions[i], radius, true, true, true)) {
                 checksum = 31L * checksum + block.getX() * 127 + block.getY() * 17 + block.getZ();
             }

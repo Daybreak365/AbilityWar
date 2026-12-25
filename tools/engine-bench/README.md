@@ -43,3 +43,7 @@ jar cf "$out/TerrainLoad.jar" -C "$out" TerrainLoad.class -C paper plugin.yml
 - 서버의 30개 고정 위치에서 매 틱 반경 1~15를 두 번씩 순환한다. 설인이 사용하는 getBlocks2D와 반환 좌표 순서만 측정한다. 참가자 접속이나 실제 얼음 블록 변경은 없다.
 - 80틱 예열 뒤 100틱을 측정한다. 서버가 기록한 100개 틱 시간과 시험 플러그인의 지형 처리 시간 및 스레드 CPU 시간·할당량은 별도 지표다. 서버의 순환 배열은 시간순으로 정렬되어 있지 않으므로 같은 인덱스의 다른 값과 짝짓지 않는다.
 - `python3 paper/summarize.py run1 run2 run3 run4 run5 run6`으로 플러그인과 결과 해시를 검증하고 각 실행의 중앙값과 지연 분포를 구한다. p95와 p99는 100개 중 오름차순 95번째와 99번째 값이다.
+
+### 긴 구간 확인
+
+같은 서버에서 `-Dterrain.windows=6 -Dterrain.warmup=200`을 추가하면 200틱 예열 후 100틱마다 서버 시간 배열을 복사해 연속된 600틱을 측정한다. 같은 설정에서 원본과 후보를 순서대로 한 번씩 실행하고 `python3 paper/summarize.py original test`로 요약한다. 600틱의 p95와 p99는 오름차순 570번째, 594번째 값이다. 두 서버에 같은 JVM 옵션을 사용한다. JDK 8에서 GC의 영향을 함께 확인하려면 양쪽 모두 `-Xloggc:gc.log -XX:+PrintGCDetails`를 지정한다.
