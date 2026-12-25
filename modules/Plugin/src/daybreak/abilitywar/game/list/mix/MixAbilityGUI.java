@@ -1,15 +1,12 @@
 package daybreak.abilitywar.game.list.mix;
 
-import daybreak.abilitywar.ability.AbilityBase;
 import daybreak.abilitywar.ability.AbilityFactory.AbilityRegistration;
-import daybreak.abilitywar.ability.AbilityFactory.AbilityRegistration.Flag;
-import daybreak.abilitywar.ability.AbilityManifest;
 import daybreak.abilitywar.game.AbstractGame;
 import daybreak.abilitywar.game.AbstractGame.GameUpdate;
 import daybreak.abilitywar.game.AbstractGame.Observer;
 import daybreak.abilitywar.game.AbstractGame.Participant;
 import daybreak.abilitywar.game.GameManager;
-import daybreak.abilitywar.game.manager.AbilityList;
+import daybreak.abilitywar.game.manager.gui.AbilityPage;
 import daybreak.abilitywar.game.manager.gui.InventoryRenderTask;
 import daybreak.abilitywar.utils.base.Messager;
 import daybreak.abilitywar.utils.base.minecraft.item.builder.ItemBuilder;
@@ -31,13 +28,7 @@ import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.List;
 import java.util.Map;
-import java.util.Map.Entry;
-import java.util.StringJoiner;
-import java.util.TreeMap;
 
 public class MixAbilityGUI implements Listener, Observer {
 
@@ -54,6 +45,8 @@ public class MixAbilityGUI implements Listener, Observer {
 			.build();
 
 	private final Player player;
+	private final AbstractGame owner;
+	private boolean disposed;
 	private final Participant target;
 	private final Map<String, AbilityRegistration> values;
 	private int currentPage = 1;
@@ -63,15 +56,13 @@ public class MixAbilityGUI implements Listener, Observer {
 
 	public MixAbilityGUI(@NotNull final Player player, @Nullable final Participant target, @NotNull final AbstractGame game, @NotNull final Plugin plugin) {
 		this.player = player;
+		this.owner = game;
 		this.renderTask = new InventoryRenderTask(plugin);
 		this.target = target;
 		game.attachObserver(this);
 		Bukkit.getPluginManager().registerEvents(this, plugin);
 
-		values = new TreeMap<>();
-		for (AbilityRegistration registration : AbilityList.values()) {
-			values.put(registration.getManifest().name(), registration);
-		}
+		values = AbilityPage.byName();
 	}
 
 	public MixAbilityGUI(@NotNull final Player player, @NotNull final AbstractGame game, @NotNull final Plugin plugin) {
@@ -87,65 +78,7 @@ public class MixAbilityGUI implements Listener, Observer {
 			page = 1;
 		abilityGUI = Bukkit.createInventory(null, 54, "§c능력 부여");
 		currentPage = page;
-		final List<AbilityRegistration> pageValues = new ArrayList<>(36);
-		int count = 0;
-
-		for (Entry<String, AbilityRegistration> entry : values.entrySet()) {
-			if (count / 36 == page - 1) {
-				pageValues.add(entry.getValue());
-				AbilityRegistration registration = entry.getValue();
-				AbilityManifest manifest = registration.getManifest();
-				ItemStack stack = MaterialX.LIGHT_BLUE_STAINED_GLASS.createItem();
-				ItemMeta meta = stack.getItemMeta();
-				meta.setDisplayName("§b" + manifest.name());
-				StringJoiner joiner = new StringJoiner(ChatColor.WHITE + ", ");
-				if (registration.hasFlag(Flag.ACTIVE_SKILL)) joiner.add(ChatColor.GREEN + "액티브");
-				if (registration.hasFlag(Flag.TARGET_SKILL)) joiner.add(ChatColor.GOLD + "타게팅");
-				if (registration.hasFlag(Flag.BETA)) joiner.add(ChatColor.DARK_AQUA + "베타");
-				final List<String> lore = Messager.asList(
-						"§f등급: " + manifest.rank().getRankName(),
-						"§f종류: " + manifest.species().getSpeciesName(),
-						joiner.toString(),
-						"");
-				for (final String line : registration.getManifest().explain()) {
-					lore.add(ChatColor.WHITE.toString().concat(line));
-				}
-				lore.add("");
-				lore.add("§2» §f이 능력을 부여하려면 클릭하세요.");
-				meta.setLore(lore);
-				stack.setItemMeta(meta);
-				abilityGUI.setItem(count % 36, stack);
-			}
-			count++;
-		}
-
-		renderTask.render(abilityGUI, render -> {
-			int slot = 0;
-			for (AbilityRegistration registration : pageValues) {
-				if (!render.isCurrent()) break;
-				AbilityManifest manifest = registration.getManifest();
-				ItemStack stack = new ItemStack(Material.DIAMOND_BLOCK);
-				ItemMeta meta = stack.getItemMeta();
-				meta.setDisplayName("§b" + manifest.name());
-				StringJoiner joiner = new StringJoiner(ChatColor.WHITE + ", ");
-				if (registration.hasFlag(Flag.ACTIVE_SKILL)) joiner.add(ChatColor.GREEN + "액티브");
-				if (registration.hasFlag(Flag.TARGET_SKILL)) joiner.add(ChatColor.GOLD + "타게팅");
-				if (registration.hasFlag(Flag.BETA)) joiner.add(ChatColor.DARK_AQUA + "베타");
-				final List<String> lore = Messager.asList(
-						"§f등급: " + manifest.rank().getRankName(),
-						"§f종류: " + manifest.species().getSpeciesName(),
-						joiner.toString(),
-						"");
-				for (final Iterator<String> iterator = AbilityBase.getExplanation(registration); iterator.hasNext();) {
-					lore.add(ChatColor.WHITE.toString().concat(iterator.next()));
-				}
-				lore.add("");
-				lore.add("§2» §f이 능력을 부여하려면 클릭하세요.");
-				meta.setLore(lore);
-				stack.setItemMeta(meta);
-				render.setItem(slot++, stack);
-			}
-		});
+		AbilityPage.renderAssignment(renderTask, abilityGUI, values.values(), page, MaterialX.LIGHT_BLUE_STAINED_GLASS, Material.DIAMOND_BLOCK);
 
 		abilityGUI.setItem(45, REMOVE_ABILITY);
 
@@ -169,16 +102,14 @@ public class MixAbilityGUI implements Listener, Observer {
 	@EventHandler
 	private void onInventoryClose(InventoryCloseEvent e) {
 		if (e.getInventory().equals(this.abilityGUI)) {
-			renderTask.cancel();
-			HandlerList.unregisterAll(this);
+			dispose();
 		}
 	}
 
 	@EventHandler
 	private void onQuit(PlayerQuitEvent e) {
 		if (e.getPlayer().getUniqueId().equals(player.getUniqueId())) {
-			renderTask.cancel();
-			HandlerList.unregisterAll(this);
+			dispose();
 		}
 	}
 
@@ -249,10 +180,19 @@ public class MixAbilityGUI implements Listener, Observer {
 		}
 	}
 
+	private void dispose() {
+		if (disposed) return;
+		disposed = true;
+		renderTask.cancel();
+		owner.detachObserver(this);
+		HandlerList.unregisterAll(this);
+	}
+
 	@Override
 	public void update(GameUpdate update) {
-		if (update == GameUpdate.END) {
-			player.closeInventory();
+		if (update == GameUpdate.END && !disposed) {
+			dispose();
+			if (abilityGUI != null && abilityGUI.getViewers().contains(player)) player.closeInventory();
 		}
 	}
 }

@@ -16,7 +16,6 @@ import daybreak.abilitywar.utils.base.concurrent.TimeUnit;
 import daybreak.abilitywar.utils.base.logging.Logger;
 import daybreak.abilitywar.utils.base.minecraft.nms.NMS;
 import daybreak.abilitywar.utils.library.SoundLib;
-import org.bukkit.ChatColor;
 import org.bukkit.Note;
 import org.bukkit.Note.Tone;
 import org.bukkit.entity.Player;
@@ -101,19 +100,7 @@ public class AbilityChanger implements Module {
 				game.new GameTimer(TaskType.REVERSE, 11) {
 					@Override
 					protected void run(int count) {
-						final int titleCount = 12 - count;
-						String[] strings = {"", "", "능", "력", " ", "체", "인", "지", "!", "", ""};
-
-						final StringBuilder builder = new StringBuilder();
-						for (int i = 0; i < 11; i++) {
-							if (i >= titleCount - 1 && i <= titleCount + 1) {
-								builder.append(ChatColor.LIGHT_PURPLE).append(strings[i]);
-							} else {
-								builder.append(ChatColor.WHITE).append(strings[i]);
-							}
-						}
-
-						NMS.sendTitle(player, builder.toString(), ability.getRank().getRankName(), 0, 6, 40);
+						NMS.sendTitle(player, ChangeAbilityTitle.frame(count), ability.getRank().getRankName(), 0, 6, 40);
 					}
 
 					@Override

@@ -2,18 +2,16 @@ package daybreak.abilitywar.game.list.mix.synergy.game;
 
 import com.google.common.collect.Table.Cell;
 import daybreak.abilitywar.ability.AbilityFactory.AbilityRegistration;
-import daybreak.abilitywar.ability.AbilityFactory.AbilityRegistration.Flag;
-import daybreak.abilitywar.ability.AbilityManifest;
 import daybreak.abilitywar.config.Configuration;
 import daybreak.abilitywar.config.Configuration.Settings;
 import daybreak.abilitywar.game.list.mix.synergy.SynergyFactory;
 import daybreak.abilitywar.game.manager.AbilityList;
+import daybreak.abilitywar.game.manager.gui.AbilityPage;
 import daybreak.abilitywar.utils.base.logging.Logger;
 import daybreak.abilitywar.utils.base.minecraft.item.builder.ItemBuilder;
 import daybreak.abilitywar.utils.library.MaterialX;
 import daybreak.abilitywar.utils.library.SoundLib;
 import daybreak.abilitywar.utils.library.item.ItemLib;
-import daybreak.abilitywar.utils.library.item.ItemLib.ItemColor;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
@@ -32,12 +30,9 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
 
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.List;
 import java.util.Set;
-import java.util.StringJoiner;
 import java.util.TreeSet;
 import java.util.logging.Level;
 
@@ -90,55 +85,13 @@ public class SynergyBlackListGUI implements Listener {
 		if (page < 1) page = 1;
 		gui = Bukkit.createInventory(null, 36, "§c§l✖ §8§l시너지 블랙리스트 §c§l✖");
 		playerPage = page;
-		int count = 0;
-
-		for (Cell<AbilityRegistration, AbilityRegistration, AbilityRegistration> cell : synergies) {
-			if (count / 27 == page - 1) {
-				final AbilityRegistration synergy = cell.getValue();
-				final String name = synergy.getManifest().name();
-				final ItemStack stack;
-				if (Settings.isBlacklisted(name)) {
-					stack = ItemLib.WOOL.getItemStack(ItemColor.RED);
-					final ItemMeta meta = stack.getItemMeta();
-					meta.setDisplayName("§b" + name);
-					List<String> lore = new ArrayList<>();
-					lore.add("§7" + cell.getRowKey().getManifest().name() + " §f+ §7" + cell.getColumnKey().getManifest().name());
-					final StringJoiner joiner = new StringJoiner(ChatColor.WHITE + ", ");
-					if (synergy.hasFlag(Flag.ACTIVE_SKILL)) joiner.add(ChatColor.GREEN + "액티브");
-					if (synergy.hasFlag(Flag.TARGET_SKILL)) joiner.add(ChatColor.GOLD + "타게팅");
-					if (synergy.hasFlag(Flag.BETA)) joiner.add(ChatColor.DARK_AQUA + "베타");
-					final AbilityManifest manifest = synergy.getManifest();
-					lore.add("§f등급: " + manifest.rank().getRankName());
-					lore.add("§f종류: " + manifest.species().getSpeciesName());
-					lore.add(joiner.toString());
-					lore.add("");
-					lore.add("§7이 능력은 능력을 추첨할 때 예외됩니다.");
-					lore.add("§b» §f예외 처리를 해제하려면 클릭하세요.");
-					meta.setLore(lore);
-					stack.setItemMeta(meta);
-				} else {
-					stack = ItemLib.WOOL.getItemStack(ItemColor.LIME);
-					final ItemMeta meta = stack.getItemMeta();
-					meta.setDisplayName("§b" + name);
-					List<String> lore = new ArrayList<>();
-					lore.add("§7" + cell.getRowKey().getManifest().name() + " §f+ §7" + cell.getColumnKey().getManifest().name());
-					final StringJoiner joiner = new StringJoiner(ChatColor.WHITE + ", ");
-					if (synergy.hasFlag(Flag.ACTIVE_SKILL)) joiner.add(ChatColor.GREEN + "액티브");
-					if (synergy.hasFlag(Flag.TARGET_SKILL)) joiner.add(ChatColor.GOLD + "타게팅");
-					if (synergy.hasFlag(Flag.BETA)) joiner.add(ChatColor.DARK_AQUA + "베타");
-					final AbilityManifest manifest = synergy.getManifest();
-					lore.add("§f등급: " + manifest.rank().getRankName());
-					lore.add("§f종류: " + manifest.species().getSpeciesName());
-					lore.add(joiner.toString());
-					lore.add("");
-					lore.add("§7이 능력은 능력을 추첨할 때 예외되지 않습니다.");
-					lore.add("§b» §f예외 처리를 하려면 클릭하세요.");
-					meta.setLore(lore);
-					stack.setItemMeta(meta);
-				}
-				gui.setItem(count % 27, stack);
-			}
-			count++;
+		final Set<String> blacklist = Settings.getBlackList();
+		int slot = 0;
+		for (Cell<AbilityRegistration, AbilityRegistration, AbilityRegistration> cell : AbilityPage.slice(synergies, page, 27)) {
+			final AbilityRegistration synergy = cell.getValue();
+			final String name = synergy.getManifest().name();
+			gui.setItem(slot++, AbilityPage.blacklistItem(name, synergy, blacklist.contains(name),
+					AbilityPage.combination(cell.getRowKey(), cell.getColumnKey())));
 		}
 
 		if (page > 1) gui.setItem(30, PREVIOUS_PAGE);

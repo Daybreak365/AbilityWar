@@ -2,9 +2,6 @@ package daybreak.abilitywar.game.manager.gui;
 
 import com.google.common.collect.ImmutableMap;
 import daybreak.abilitywar.ability.AbilityFactory;
-import daybreak.abilitywar.ability.AbilityFactory.AbilityRegistration;
-import daybreak.abilitywar.ability.AbilityFactory.AbilityRegistration.Flag;
-import daybreak.abilitywar.ability.AbilityManifest;
 import daybreak.abilitywar.ability.AbilityManifest.Rank;
 import daybreak.abilitywar.ability.AbilityManifest.Species;
 import daybreak.abilitywar.config.Configuration;
@@ -16,7 +13,6 @@ import daybreak.abilitywar.utils.base.minecraft.item.builder.ItemBuilder;
 import daybreak.abilitywar.utils.library.MaterialX;
 import daybreak.abilitywar.utils.library.SoundLib;
 import daybreak.abilitywar.utils.library.item.ItemLib;
-import daybreak.abilitywar.utils.library.item.ItemLib.ItemColor;
 import org.apache.commons.lang.ArrayUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -36,11 +32,8 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
 
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.List;
 import java.util.Set;
-import java.util.StringJoiner;
 import java.util.TreeSet;
 import java.util.logging.Level;
 
@@ -92,58 +85,10 @@ public class BlackListGUI implements Listener {
 		if (page < 1) page = 1;
 		gui = Bukkit.createInventory(null, 54, "§c§l✖ §8§l능력 블랙리스트 §c§l✖");
 		playerPage = page;
-		int count = 0;
-
-		for (final String name : abilityNames) {
-			final ItemStack stack;
-			final AbilityRegistration registration = AbilityFactory.getByName(name);
-
-			if (Settings.isBlacklisted(name)) {
-				stack = ItemLib.WOOL.getItemStack(ItemColor.RED);
-				final ItemMeta meta = stack.getItemMeta();
-				meta.setDisplayName("§b" + name);
-				List<String> lore = new ArrayList<>();
-				if (registration != null) {
-					final StringJoiner joiner = new StringJoiner(ChatColor.WHITE + ", ");
-					if (registration.hasFlag(Flag.ACTIVE_SKILL)) joiner.add(ChatColor.GREEN + "액티브");
-					if (registration.hasFlag(Flag.TARGET_SKILL)) joiner.add(ChatColor.GOLD + "타게팅");
-					if (registration.hasFlag(Flag.BETA)) joiner.add(ChatColor.DARK_AQUA + "베타");
-					final AbilityManifest manifest = registration.getManifest();
-					lore.add("§f등급: " + manifest.rank().getRankName());
-					lore.add("§f종류: " + manifest.species().getSpeciesName());
-					lore.add(joiner.toString());
-					lore.add("");
-				}
-				lore.add("§7이 능력은 능력을 추첨할 때 예외됩니다.");
-				lore.add("§b» §f예외 처리를 해제하려면 클릭하세요.");
-				meta.setLore(lore);
-				stack.setItemMeta(meta);
-			} else {
-				stack = ItemLib.WOOL.getItemStack(ItemColor.LIME);
-				final ItemMeta meta = stack.getItemMeta();
-				meta.setDisplayName("§b" + name);
-				List<String> lore = new ArrayList<>();
-				if (registration != null) {
-					final StringJoiner joiner = new StringJoiner(ChatColor.WHITE + ", ");
-					if (registration.hasFlag(Flag.ACTIVE_SKILL)) joiner.add(ChatColor.GREEN + "액티브");
-					if (registration.hasFlag(Flag.TARGET_SKILL)) joiner.add(ChatColor.GOLD + "타게팅");
-					if (registration.hasFlag(Flag.BETA)) joiner.add(ChatColor.DARK_AQUA + "베타");
-					final AbilityManifest manifest = registration.getManifest();
-					lore.add("§f등급: " + manifest.rank().getRankName());
-					lore.add("§f종류: " + manifest.species().getSpeciesName());
-					lore.add(joiner.toString());
-					lore.add("");
-				}
-				lore.add("§7이 능력은 능력을 추첨할 때 예외되지 않습니다.");
-				lore.add("§b» §f예외 처리를 하려면 클릭하세요.");
-				meta.setLore(lore);
-				stack.setItemMeta(meta);
-			}
-
-			if (count / 36 == page - 1) {
-				gui.setItem(count % 36, stack);
-			}
-			count++;
+		final Set<String> blacklist = Settings.getBlackList();
+		int slot = 0;
+		for (String name : AbilityPage.slice(abilityNames, page, 36)) {
+			gui.setItem(slot++, AbilityPage.blacklistItem(name, AbilityFactory.getByName(name), blacklist.contains(name), null));
 		}
 
 		int rankIndex = 38;

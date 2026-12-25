@@ -1,16 +1,13 @@
 package daybreak.abilitywar.game.manager.gui;
 
 import com.google.common.collect.ImmutableMap;
-import daybreak.abilitywar.ability.AbilityBase;
 import daybreak.abilitywar.ability.AbilityFactory;
 import daybreak.abilitywar.ability.AbilityFactory.AbilityRegistration;
-import daybreak.abilitywar.ability.AbilityFactory.AbilityRegistration.Flag;
 import daybreak.abilitywar.ability.AbilityManifest;
 import daybreak.abilitywar.ability.AbilityManifest.Rank;
 import daybreak.abilitywar.ability.AbilityManifest.Species;
 import daybreak.abilitywar.game.manager.AbilityList;
 import daybreak.abilitywar.game.manager.gui.tip.AbilityTipGUI;
-import daybreak.abilitywar.utils.base.Messager;
 import daybreak.abilitywar.utils.base.minecraft.item.builder.ItemBuilder;
 import daybreak.abilitywar.utils.library.MaterialX;
 import org.bukkit.Bukkit;
@@ -28,13 +25,10 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.Plugin;
 
-import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.Iterator;
-import java.util.List;
 import java.util.Set;
-import java.util.StringJoiner;
 import java.util.TreeSet;
 
 public class AbilityListGUI implements Listener, PagedGUI {
@@ -71,12 +65,19 @@ public class AbilityListGUI implements Listener, PagedGUI {
 			return aManifest.name().compareTo(bManifest.name());
 		}
 	};
-	private static Set<AbilityRegistration> byName = new TreeSet<>(nameComparator);
-	private static Set<AbilityRegistration> byRank = new TreeSet<>(rankComparator);
-	private static Set<AbilityRegistration> bySpecies = new TreeSet<>(speciesComparator);
+	private static Set<AbilityRegistration> byName, byRank, bySpecies;
 
 	static {
-		for (AbilityRegistration registration : AbilityList.values()) {
+		refresh();
+	}
+
+	private static void refresh() {
+		final Collection<AbilityRegistration> registrations = AbilityList.values();
+		if (byName != null && AbilityPage.sameOrder(byName, registrations)) return;
+		byName = new TreeSet<>(nameComparator);
+		byRank = new TreeSet<>(rankComparator);
+		bySpecies = new TreeSet<>(speciesComparator);
+		for (AbilityRegistration registration : registrations) {
 			byName.add(registration);
 			byRank.add(registration);
 			bySpecies.add(registration);
@@ -93,31 +94,8 @@ public class AbilityListGUI implements Listener, PagedGUI {
 
 			@Override
 			public ItemStack getItem(AbilityRegistration registration, boolean withDescription) {
-				final AbilityManifest manifest = registration.getManifest();
 				final ItemStack stack = (withDescription ? MaterialX.IRON_BLOCK : MaterialX.WHITE_STAINED_GLASS).createItem();
-				final ItemMeta meta = stack.getItemMeta();
-				meta.setDisplayName("§b" + manifest.name());
-				final StringJoiner joiner = new StringJoiner(ChatColor.WHITE + ", ");
-				if (registration.hasFlag(Flag.ACTIVE_SKILL)) joiner.add(ChatColor.GREEN + "액티브");
-				if (registration.hasFlag(Flag.TARGET_SKILL)) joiner.add(ChatColor.GOLD + "타게팅");
-				if (registration.hasFlag(Flag.BETA)) joiner.add(ChatColor.DARK_AQUA + "베타");
-				final List<String> lore = Messager.asList(
-						"§f등급: " + manifest.rank().getRankName(),
-						"§f종류: " + manifest.species().getSpeciesName(),
-						joiner.toString(),
-						"", "§7※ 팁을 보려면 클릭하세요.", "");
-				if (withDescription) {
-					for (final Iterator<String> iterator = AbilityBase.getExplanation(registration); iterator.hasNext();) {
-						lore.add(ChatColor.WHITE.toString().concat(iterator.next()));
-					}
-				} else {
-					for (final String line : registration.getManifest().explain()) {
-						lore.add(ChatColor.WHITE.toString().concat(line));
-					}
-				}
-				meta.setLore(lore);
-				stack.setItemMeta(meta);
-				return stack;
+				return AbilityPage.listItem(stack, registration, withDescription, null);
 			}
 
 			@Override
@@ -153,29 +131,7 @@ public class AbilityListGUI implements Listener, PagedGUI {
 			public ItemStack getItem(AbilityRegistration registration, boolean withDescription) {
 				final AbilityManifest manifest = registration.getManifest();
 				final ItemStack stack = withDescription ? concrete.getOrDefault(manifest.rank(), MaterialX.WHITE_CONCRETE).createItem() : stainedGlass.getOrDefault(manifest.rank(), MaterialX.WHITE_STAINED_GLASS).createItem();
-				final ItemMeta meta = stack.getItemMeta();
-				meta.setDisplayName("§b" + manifest.name());
-				final StringJoiner joiner = new StringJoiner(ChatColor.WHITE + ", ");
-				if (registration.hasFlag(Flag.ACTIVE_SKILL)) joiner.add(ChatColor.GREEN + "액티브");
-				if (registration.hasFlag(Flag.TARGET_SKILL)) joiner.add(ChatColor.GOLD + "타게팅");
-				if (registration.hasFlag(Flag.BETA)) joiner.add(ChatColor.DARK_AQUA + "베타");
-				final List<String> lore = Messager.asList(
-						"§f등급: " + manifest.rank().getRankName(),
-						"§f종류: " + manifest.species().getSpeciesName(),
-						joiner.toString(),
-						"", "§7※ 팁을 보려면 클릭하세요.", "");
-				if (withDescription) {
-					for (final Iterator<String> iterator = AbilityBase.getExplanation(registration); iterator.hasNext();) {
-						lore.add(ChatColor.WHITE.toString().concat(iterator.next()));
-					}
-				} else {
-					for (final String line : registration.getManifest().explain()) {
-						lore.add(ChatColor.WHITE.toString().concat(line));
-					}
-				}
-				meta.setLore(lore);
-				stack.setItemMeta(meta);
-				return stack;
+				return AbilityPage.listItem(stack, registration, withDescription, null);
 			}
 
 			@Override
@@ -213,29 +169,7 @@ public class AbilityListGUI implements Listener, PagedGUI {
 			public ItemStack getItem(AbilityRegistration registration, boolean withDescription) {
 				final AbilityManifest manifest = registration.getManifest();
 				final ItemStack stack = withDescription ? concrete.getOrDefault(manifest.species(), MaterialX.WHITE_CONCRETE).createItem() : stainedGlass.getOrDefault(manifest.species(), MaterialX.WHITE_STAINED_GLASS).createItem();
-				final ItemMeta meta = stack.getItemMeta();
-				meta.setDisplayName("§b" + manifest.name());
-				final StringJoiner joiner = new StringJoiner(ChatColor.WHITE + ", ");
-				if (registration.hasFlag(Flag.ACTIVE_SKILL)) joiner.add(ChatColor.GREEN + "액티브");
-				if (registration.hasFlag(Flag.TARGET_SKILL)) joiner.add(ChatColor.GOLD + "타게팅");
-				if (registration.hasFlag(Flag.BETA)) joiner.add(ChatColor.DARK_AQUA + "베타");
-				final List<String> lore = Messager.asList(
-						"§f등급: " + manifest.rank().getRankName(),
-						"§f종류: " + manifest.species().getSpeciesName(),
-						joiner.toString(),
-						"", "§7※ 팁을 보려면 클릭하세요.", "");
-				if (withDescription) {
-					for (final Iterator<String> iterator = AbilityBase.getExplanation(registration); iterator.hasNext();) {
-						lore.add(ChatColor.WHITE.toString().concat(iterator.next()));
-					}
-				} else {
-					for (final String line : registration.getManifest().explain()) {
-						lore.add(ChatColor.WHITE.toString().concat(line));
-					}
-				}
-				meta.setLore(lore);
-				stack.setItemMeta(meta);
-				return stack;
+				return AbilityPage.listItem(stack, registration, withDescription, null);
 			}
 
 			@Override
@@ -275,16 +209,7 @@ public class AbilityListGUI implements Listener, PagedGUI {
 		this.player = player;
 		this.renderTask = new InventoryRenderTask(plugin);
 		Bukkit.getPluginManager().registerEvents(this, plugin);
-		if (byName.size() != AbilityFactory.getRegistrations().size()) {
-			byName = new TreeSet<>(nameComparator);
-			byRank = new TreeSet<>(rankComparator);
-			bySpecies = new TreeSet<>(speciesComparator);
-			for (AbilityRegistration registration : AbilityList.values()) {
-				byName.add(registration);
-				byRank.add(registration);
-				bySpecies.add(registration);
-			}
-		}
+		refresh();
 	}
 
 	@Override
@@ -295,25 +220,8 @@ public class AbilityListGUI implements Listener, PagedGUI {
 		if (page < 1) page = 1;
 		gui = Bukkit.createInventory(null, 54, "§0능력 목록");
 		this.currentPage = page;
-		final List<AbilityRegistration> pageValues = new ArrayList<>(36);
-		int count = 0;
-
 		final SortType pageSortType = sortType;
-		for (AbilityRegistration registration : pageSortType.getIterable()) {
-			if (count / 36 == page - 1) {
-				pageValues.add(registration);
-				gui.setItem(count % 36, pageSortType.getItem(registration, false));
-			}
-			count++;
-		}
-
-		renderTask.render(gui, render -> {
-			int slot = 0;
-			for (AbilityRegistration registration : pageValues) {
-				if (!render.isCurrent()) break;
-				render.setItem(slot++, pageSortType.getItem(registration, true));
-			}
-		});
+		AbilityPage.render(renderTask, gui, pageSortType.getIterable(), page, pageSortType::getItem);
 
 		{
 			final ItemStack stack = new ItemStack(sortType.icon);
