@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "abilitywar_fx",
+  "version": "0.1.0",
+  "name": "AbilityWar FX",
+  "description": "Optional terrain ribbons for Showmanship and Show Time.",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["daybreak.abilitywar.fx.AbilityWarFx"]
+  },
+  "depends": {
+    "minecraft": "26.3",
+    "java": ">=25",
+    "fabricloader": ">=0.20.1",
+    "fabric-api": ">=0.170.0"
+  }
+}

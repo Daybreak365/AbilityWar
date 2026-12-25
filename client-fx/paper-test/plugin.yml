@@ -1,0 +1,5 @@
+name: RingSmoke
+main: RingSmoke
+version: '1'
+api-version: '1.21'
+depend: [AbilityWar]
