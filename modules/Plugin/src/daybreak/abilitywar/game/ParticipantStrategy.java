@@ -50,7 +50,8 @@ public interface ParticipantStrategy {
 
 		@Override
 		public void addParticipant(Player player) throws UnsupportedOperationException {
-			participants.putIfAbsent(player.getUniqueId(), game.new ParticipantImpl(player));
+			final UUID uuid = player.getUniqueId();
+			if (!participants.containsKey(uuid)) participants.put(uuid, game.new ParticipantImpl(player));
 		}
 
 		@Override

@@ -356,7 +356,8 @@ public abstract class AbstractMix extends Game implements DefaultKitHandler {
 
 		@Override
 		public void addParticipant(Player player) throws UnsupportedOperationException {
-			participants.putIfAbsent(player.getUniqueId().toString(), new MixParticipant(player));
+			final String uuid = player.getUniqueId().toString();
+			if (!participants.containsKey(uuid)) participants.put(uuid, new MixParticipant(player));
 		}
 
 		@Override

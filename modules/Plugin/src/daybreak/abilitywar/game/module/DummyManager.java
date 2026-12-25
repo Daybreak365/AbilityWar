@@ -3,6 +3,8 @@ package daybreak.abilitywar.game.module;
 
 import daybreak.abilitywar.AbilityWar;
 import daybreak.abilitywar.game.AbstractGame;
+import daybreak.abilitywar.game.list.debug.DebugMode;
+import daybreak.abilitywar.game.list.mix.debug.MixDebugMode;
 import daybreak.abilitywar.utils.base.minecraft.SkinInfo;
 import daybreak.abilitywar.utils.base.minecraft.nms.IDummy;
 import daybreak.abilitywar.utils.base.minecraft.nms.NMS;
@@ -18,6 +20,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -59,9 +62,19 @@ public class DummyManager implements Module, Listener {
 
 	public int clearDummies() {
 		final int clear = dummies.size();
-		for (final Iterator<IDummy> iterator = dummies.values().iterator(); iterator.hasNext();) {
-			iterator.next().remove();
-			iterator.remove();
+		if (game.getClass() == DebugMode.class || game.getClass() == MixDebugMode.class) {
+			// 능력 제거 이벤트에서 더미를 추가하거나 다시 정리할 수 있습니다.
+			for (UUID uuid : new ArrayList<>(dummies.keySet())) {
+				final IDummy dummy = dummies.remove(uuid);
+				if (dummy == null) continue;
+				try {
+					game.removeParticipant(uuid);
+				} finally {
+					dummy.remove();
+				}
+			}
+		} else {
+			removeEntities();
 		}
 		return clear;
 	}
@@ -108,6 +121,10 @@ public class DummyManager implements Module, Listener {
 	@Override
 	public void unregister() {
 		HandlerList.unregisterAll(this);
+		removeEntities();
+	}
+
+	private void removeEntities() {
 		for (final Iterator<IDummy> iterator = dummies.values().iterator(); iterator.hasNext();) {
 			iterator.next().remove();
 			iterator.remove();

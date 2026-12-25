@@ -97,12 +97,13 @@ public class DebugMode extends Game implements DefaultKitHandler, AbstractGame.O
 
 		@Override
 		public void addParticipant(Player player) throws UnsupportedOperationException {
-			participants.putIfAbsent(player.getUniqueId(), new DebugParticipant(player));
+			final UUID uuid = player.getUniqueId();
+			if (!participants.containsKey(uuid)) participants.put(uuid, new DebugParticipant(player));
 		}
 
 		@Override
 		public void removeParticipant(UUID uuid) throws UnsupportedOperationException {
-			participants.remove(uuid);
+			DebugParticipantCleanup.release(participants.remove(uuid));
 		}
 
 	}

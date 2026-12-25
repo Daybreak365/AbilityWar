@@ -6,6 +6,7 @@ import daybreak.abilitywar.game.Category;
 import daybreak.abilitywar.game.Category.GameCategory;
 import daybreak.abilitywar.game.GameManifest;
 import daybreak.abilitywar.game.ParticipantStrategy;
+import daybreak.abilitywar.game.list.debug.DebugParticipantCleanup;
 import daybreak.abilitywar.game.list.mix.AbstractMix;
 import daybreak.abilitywar.game.module.DummyManager;
 import daybreak.abilitywar.utils.base.minecraft.PlayerCollector;
@@ -62,7 +63,7 @@ public class MixDebugMode extends AbstractMix implements AbstractGame.Observer {
 		private final Map<UUID, DebugParticipant> participants = new HashMap<>();
 
 		public DebugManagement(Collection<Player> players) {
-			super(players);
+			super(Collections.emptyList()); // 이 전략은 자체 참가자 맵을 사용합니다.
 			for (Player player : players) {
 				participants.put(player.getUniqueId(), new DebugParticipant(player));
 			}
@@ -85,12 +86,13 @@ public class MixDebugMode extends AbstractMix implements AbstractGame.Observer {
 
 		@Override
 		public void addParticipant(Player player) throws UnsupportedOperationException {
-			participants.putIfAbsent(player.getUniqueId(), new DebugParticipant(player));
+			final UUID uuid = player.getUniqueId();
+			if (!participants.containsKey(uuid)) participants.put(uuid, new DebugParticipant(player));
 		}
 
 		@Override
 		public void removeParticipant(UUID uuid) throws UnsupportedOperationException {
-			participants.remove(uuid);
+			DebugParticipantCleanup.release(participants.remove(uuid));
 		}
 
 	}
