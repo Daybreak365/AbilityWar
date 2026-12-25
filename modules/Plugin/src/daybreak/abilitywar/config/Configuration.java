@@ -3,7 +3,6 @@ package daybreak.abilitywar.config;
 import daybreak.abilitywar.config.enums.ConfigNodes;
 import daybreak.abilitywar.config.enums.CooldownDecrease;
 import daybreak.abilitywar.config.enums.OnDeath;
-import daybreak.abilitywar.config.interfaces.Cacher;
 import daybreak.abilitywar.config.serializable.SpawnLocation;
 import daybreak.abilitywar.config.serializable.team.PresetContainer;
 import daybreak.abilitywar.game.AbstractGame;
@@ -17,7 +16,6 @@ import org.bukkit.inventory.ItemStack;
 import java.io.File;
 import java.io.IOException;
 import java.util.*;
-import java.util.Map.Entry;
 import java.util.logging.Level;
 
 public class Configuration {
@@ -49,43 +47,8 @@ public class Configuration {
 				error = true;
 			}
 		}
-		config.load();
-
-		for (Entry<ConfigNodes, Cache> entry : cache.entrySet()) {
-			ConfigNodes node = entry.getKey();
-			Cache cache = entry.getValue();
-			if (cache.isModifiedValue()) {
-				if (node.hasCacher()) {
-					config.set(node.getPath(), node.getCacher().revertCache(cache.getValue()));
-				} else {
-					config.set(node.getPath(), cache.getValue());
-				}
-			}
-		}
-
-		cache.clear();
-		for (ConfigNodes node : ConfigNodes.values()) {
-			if (node.hasCacher()) {
-				final Cacher handler = node.getCacher();
-				if (config.isSet(node.getPath())) {
-					cache.put(node, new Cache(false, handler.toCache(config.get(node.getPath()))));
-				} else {
-					config.set(node.getPath(), node.getDefault());
-					cache.put(node, new Cache(false, handler.toCache(node.getDefault())));
-				}
-			} else {
-				Object value = config.get(node.getPath());
-				if (value != null) {
-					cache.put(node, new Cache(false, value));
-				} else {
-					config.set(node.getPath(), node.getDefault());
-					cache.put(node, new Cache(false, node.getDefault()));
-				}
-			}
-			//config.addComment(node.getPath(), node.getComments());
-			//v3.3.4: CommentedConfiguration 관련 오류 다수 발생에 따라 주석 처리
-		}
-		config.save();
+		SettingsUpdate.reload(file, config, Arrays.asList(ConfigNodes.values()), cache,
+				ConfigNodes::getPath, ConfigNodes::getDefault, ConfigNodes::getCacher);
 		lastModified = file.lastModified();
 	}
 

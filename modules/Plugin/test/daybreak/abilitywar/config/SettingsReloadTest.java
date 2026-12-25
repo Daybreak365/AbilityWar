@@ -122,6 +122,44 @@ public class SettingsReloadTest {
 		assertEquals(20, saved.getInt(other.getPath()));
 	}
 
+	@Test
+	public void explicitReloadDoesNotRewriteAnUnchangedFileOrAnIdenticalScalar() throws Exception {
+		final long modified = 3000;
+		assertTrue(file.setLastModified(modified));
+		final byte[] bytes = Files.readAllBytes(file.toPath());
+		update.run();
+		assertEquals(modified, file.lastModified());
+		assertTrue(value.setValue(10));
+		update.run();
+		assertEquals(modified, file.lastModified());
+		assertArrayEquals(bytes, Files.readAllBytes(file.toPath()));
+	}
+
+	@Test
+	public void explicitReloadReadsExternalChangesWithUnchangedTimestampWithoutReformatting() throws Exception {
+		final long modified = file.lastModified();
+		final YamlConfiguration edited = YamlConfiguration.loadConfiguration(file);
+		edited.set(value.getPath(), 77);
+		edited.set("extra", true);
+		edited.save(file);
+		assertTrue(file.setLastModified(modified));
+		final byte[] bytes = Files.readAllBytes(file.toPath());
+		update.run();
+		assertEquals(Integer.valueOf(77), value.getValue());
+		assertArrayEquals(bytes, Files.readAllBytes(file.toPath()));
+		assertEquals(modified, file.lastModified());
+	}
+
+	@Test
+	public void deletingTheEntireRootSectionRestoresAndPersistsDefaults() throws Exception {
+		assertTrue(value.setValue(51));
+		update.run();
+		Files.write(file.toPath(), new byte[0]);
+		update.run();
+		assertEquals(Integer.valueOf(10), value.getValue());
+		assertEquals(20, YamlConfiguration.loadConfiguration(file).getInt(other.getPath()));
+	}
+
 	@AbilityManifest(name = "SettingsFixture", rank = AbilityManifest.Rank.C, species = AbilityManifest.Species.HUMAN)
 	public abstract static class TestAbility extends AbilityBase {
 		protected TestAbility(AbstractGame.Participant participant) {

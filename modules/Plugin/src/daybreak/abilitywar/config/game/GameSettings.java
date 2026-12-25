@@ -5,6 +5,7 @@ import com.google.common.collect.Tables;
 import com.google.common.collect.TreeBasedTable;
 import daybreak.abilitywar.config.Cache;
 import daybreak.abilitywar.config.FileConfiguration;
+import daybreak.abilitywar.config.SettingsUpdate;
 import daybreak.abilitywar.config.interfaces.Configurable;
 import daybreak.abilitywar.game.AbstractGame;
 import daybreak.abilitywar.game.GameManifest;
@@ -17,7 +18,6 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Map.Entry;
 
 import static com.google.common.base.Preconditions.checkNotNull;
 
@@ -104,28 +104,7 @@ public class GameSettings {
 	}
 
 	private void _update() throws IOException, InvalidConfigurationException {
-		config.load();
-
-		for (Entry<Setting<?>, Cache> entry : cache.entrySet()) {
-			final Cache cache = entry.getValue();
-			if (cache.isModifiedValue()) {
-				config.set(entry.getKey().getPath(), cache.getValue());
-			}
-		}
-
-		cache.clear();
-		for (Setting<?> setting : settings.values()) {
-			final Object value = config.get(setting.getPath());
-			if (value != null) {
-				cache.put(setting, new Cache(false, value));
-			} else {
-				config.set(setting.getPath(), setting.getDefaultValue());
-				cache.put(setting, new Cache(false, setting.getDefaultValue()));
-			}
-			//config.addComment(setting.getPath(), setting.getComments());
-			//v3.3.4: CommentedConfiguration 관련 오류 다수 발생에 따라 주석 처리
-		}
-		config.save();
+		SettingsUpdate.reload(configFile, config, settings.values(), cache);
 		lastModified = configFile.lastModified();
 	}
 

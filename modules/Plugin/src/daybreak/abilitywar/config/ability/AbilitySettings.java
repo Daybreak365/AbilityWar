@@ -6,6 +6,7 @@ import com.google.common.collect.TreeBasedTable;
 import daybreak.abilitywar.ability.AbilityBase;
 import daybreak.abilitywar.ability.AbilityManifest;
 import daybreak.abilitywar.config.Cache;
+import daybreak.abilitywar.config.SettingsUpdate;
 import daybreak.abilitywar.config.interfaces.Configurable;
 import daybreak.abilitywar.utils.base.logging.Logger;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -17,7 +18,6 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Map.Entry;
 import java.util.logging.Level;
 
 import static com.google.common.base.Preconditions.checkNotNull;
@@ -99,26 +99,7 @@ public class AbilitySettings {
 	}
 
 	private void _update() throws IOException, InvalidConfigurationException {
-		config.load(configFile);
-
-		for (Entry<SettingObject<?>, Cache> entry : cache.entrySet()) {
-			final Cache cache = entry.getValue();
-			if (cache.isModifiedValue()) {
-				config.set(entry.getKey().getPath(), cache.getValue());
-			}
-		}
-
-		cache.clear();
-		for (SettingObject<?> setting : settings.values()) {
-			final Object value = config.get(setting.getPath());
-			if (value != null) {
-				cache.put(setting, new Cache(false, value));
-			} else {
-				config.set(setting.getPath(), setting.getDefaultValue());
-				cache.put(setting, new Cache(false, setting.getDefaultValue()));
-			}
-		}
-		config.save(configFile);
+		SettingsUpdate.reload(configFile, config, settings.values(), cache);
 		lastModified = configFile.lastModified();
 	}
 

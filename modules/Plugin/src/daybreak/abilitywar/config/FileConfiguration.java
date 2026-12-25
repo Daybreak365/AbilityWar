@@ -16,7 +16,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
-import java.util.HashMap;
+import java.nio.file.Files;
 
 /**
  * @author Developed by dumptruckman, LlmDL & Articdive, and modified by
@@ -29,7 +29,6 @@ public class FileConfiguration extends YamlConfiguration {
 	private final DumperOptions yamlOptions = new DumperOptions();
 	private final Representer yamlRepresenter = new YamlRepresenter();
 	private final Yaml yaml = new Yaml(new YamlConstructor(), yamlRepresenter, yamlOptions);
-	private final HashMap<String, String> comments = new HashMap<>();
 	private final File file;
 
 	public FileConfiguration(File file) throws IOException, InvalidConfigurationException {
@@ -48,7 +47,8 @@ public class FileConfiguration extends YamlConfiguration {
 	public void save(File file) throws IOException {
 		Preconditions.checkNotNull(file, "File cannot be null");
 
-		file.mkdirs();
+		final File directory = file.getParentFile();
+		if (directory != null && !directory.isDirectory()) Files.createDirectories(directory.toPath());
 		String data = this.saveToString();
 
 		try (Writer writer = new OutputStreamWriter(new FileOutputStream(file), Charsets.UTF_8)) {
